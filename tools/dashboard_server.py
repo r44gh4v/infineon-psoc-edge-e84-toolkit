@@ -10,7 +10,6 @@ from urllib.parse import urlsplit
 import serial
 
 PAGE = Path(__file__).with_name("dashboard.html")
-BAUDS = (115200, 1000000, 2000000)
 IDLE_SECONDS = 15
 
 
@@ -49,6 +48,8 @@ def run_dashboard(port, find_kits, open_browser):
             path = urlsplit(self.path).path
             if path in ("/", "/dashboard.html"):
                 self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            elif path == "/dashboard-panels.js":
+                self.reply(200, PAGE.with_name("dashboard-panels.js").read_bytes(), "text/javascript; charset=utf-8")
             elif path == "/api/kits":
                 self.reply(200, {"kits": find_kits(), "token": token})
             else:
@@ -80,7 +81,8 @@ def run_dashboard(port, find_kits, open_browser):
                 if self.path == "/api/open":
                     kit = next((k for k in find_kits() if k["port"] == request["port"]
                                 and k["serial"] == request["serial"]), None)
-                    if not kit or request["baud"] not in BAUDS:
+                    baud = request["baud"]
+                    if not kit or type(baud) is not int or not 1200 <= baud <= 2000000:
                         raise ValueError("Board disconnected or unsupported baud rate.")
                     if any(dev.port == kit["port"] for dev, _ in sessions.values()):
                         raise ValueError("Port is already open in a dashboard tab.")

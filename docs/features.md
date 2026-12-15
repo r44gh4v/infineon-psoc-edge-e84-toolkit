@@ -5,7 +5,7 @@ Finish [Hello World](first-hour.md) once. Then pick the feature that makes your 
 | I want to… | Start with | A good pass criterion |
 |---|---|---|
 | Read an onboard sensor from Python | [MicroPython sensor lab](micropython.md) | Read temperature twice and see valid values without a bus error. |
-| Plot motion or trigger an LED from a browser | [Dashboard](../tools/README.md#dashboard) on a lab-provisioned shell kit | Move the board, see the plotted axes change, and disconnect before opening the console again. |
+| Plot motion or trigger an LED from a browser | [Dashboard](dashboard.md) on a lab-provisioned shell kit | Move the board, see the plotted axes change, and disconnect before opening the console again. |
 | Find nearby Wi-Fi networks | [Wi-Fi Scan](https://github.com/Infineon/mtb-example-psoc-edge-wifi-scan) | See scan results and a second scan. Joining a network is a separate exercise. |
 | Control an LED from another Bluetooth device | [BLE Find Me](https://github.com/Infineon/mtb-example-psoc-edge-btstack-findme) | Find its advertisement and confirm an alert-level change in the board's UART output. |
 | Measure microphone level | [PDM to PCM](https://github.com/Infineon/mtb-example-psoc-edge-pdm-pcm) or the tested MicroPython PDM interface | See the level respond to a known sound. Keep output audio separate until input works. |

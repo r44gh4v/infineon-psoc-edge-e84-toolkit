@@ -16,7 +16,8 @@ The first lab takes you from a new Windows checkout to a running application. It
 | Pick a sensor, radio, display, or camera experiment | [Feature labs and small projects](docs/features.md) |
 | Try a sensor reading with less C setup | [MicroPython sensor lab](docs/micropython.md) |
 | Use VS Code F5 or recover a shared kit | [Debugging and recovery](docs/debug-and-recover.md) |
-| Use the e84 CLI, serial tools, or browser dashboard | [Host tool guide](tools/README.md) |
+| Plot sensors, control LEDs, or try Wi-Fi and Bluetooth from a browser | [Board dashboard](docs/dashboard.md) |
+| Use the e84 CLI or troubleshoot the serial connection | [Host tool guide](tools/README.md) |
 | Check which claims have bench evidence | [Verification record](docs/verification.md) |
 
 ## Working with an agent
@@ -32,4 +33,4 @@ Example request: “Use the E84 skill to identify my kit, walk me through the fi
 - `backups/` contains the scripts to make and verify a per-kit recovery image.
 - `workspace/` is populated by Infineon's Project Creator. `logs/` and `firmware/` are local output and download locations. Git carries the directory notes.
 
-The first lab and feature examples fetch their vendor projects directly. The dashboard expects a kit already running the lab sensor shell. Factory dumps, vendor source trees and binaries, raw bench logs, and individual project plans stay outside the public repository.
+The first lab and feature examples fetch their vendor projects directly. For the sensor dashboard use a lab-provisioned kit. The browser also has profiles for Infineon's Wi-Fi Scan, BLE Find Me, radar gesture, and ML Profiler apps, plus an ordinary UART console. Factory dumps, vendor source trees and binaries, raw bench logs, and individual project plans stay outside the public repository.

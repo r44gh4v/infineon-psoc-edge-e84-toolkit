@@ -21,15 +21,7 @@ Open PowerShell at the repo root. Run the host setup in [the first lab](../docs/
 
 ## Dashboard
 
-The dashboard needs the lab sensor shell on the target. Run `.\tools\e84.cmd cmd info -k $kit`. An appropriate reply contains `"fw":"e84-shell"`. A fresh stock board can do the Hello World and MicroPython labs without the sensor shell.
-
-1. Close clients that hold this COM port. Run `.\tools\e84.cmd dashboard` from the checkout. Open the printed loopback URL if the browser does not open automatically.
-2. In **Board**, select the COM port using the serial suffix. Click **Connect** and leave **Link** at **115200**. Move the board and check that the IMU chart changes. Try LED1 and check its acknowledgement in the console.
-3. Click **Disconnect** before using that COM port elsewhere. Stop the launcher with Ctrl+C.
-
-If the board is missing, use **Refresh ports** after checking J1 and `kits`. If the dashboard server port is already taken, run `dashboard --port 8485`. Use `--no-browser` to start the server without opening a tab. The **Browser serial picker** option uses Web Serial in Chrome/Edge. The launcher COM picker is the regular path.
-
-The server listens only on loopback. Each board should have one active serial client. The Link selector supports 115200, 1M and 2M on the tested shell. Use the launcher to negotiate a change and verify the actual sample rate. A 115200 link limits the full sensor stream before the small IMU-only stream. The dashboard resets high baud on a normal disconnect.
+Run `.\tools\e84.cmd dashboard`. The server listens only on loopback. Use `--no-browser` to start it without opening a tab. Select your kit and the profile that matches its current firmware. The [dashboard guide](../docs/dashboard.md) covers the profiles, flash commands, controls and separate accessory labs.
 
 ## Lab shell commands
 
@@ -38,6 +30,7 @@ Use `.\tools\e84.cmd cmd "<command>" -k $kit` for a single reply. Use `shell -k 
 | Command | Reply or effect |
 |---|---|
 | `info`, `ping`, `help` | Firmware and sensor state, a link check, or command help |
+| `workbench` | Acquisition status in the dashboard image (`0.6.0`) |
 | `read all`, `read imu`, `read mag` | Read a JSON sensor packet |
 | `led 1 1`, `led 1 0`, `rgb 1 0 0` | Control LEDs |
 | `i2cscan` | List responding addresses on the shell's I²C bus |
