@@ -507,7 +507,7 @@ def c_flash(a):
 def c_flash_shell(a):
     if not SHELL_HEX.exists():
         if not (WORKSPACE / "e84-shell" / "Makefile").is_file():
-            sys.exit("e84-shell is not provisioned in this checkout. See the dashboard section in 00-START-HERE.md.")
+            sys.exit("e84-shell is not provisioned in this checkout. See the Dashboard section in tools/README.md.")
         print("Building e84-shell first...")
         if mtb_bash(f"cd {shlex.quote(cyg(WORKSPACE / 'e84-shell'))} && make build -j8 TOOLCHAIN=GCC_ARM"):
             sys.exit(1)
