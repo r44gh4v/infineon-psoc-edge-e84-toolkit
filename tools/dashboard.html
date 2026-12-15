@@ -13,7 +13,7 @@
   header h1 { font-size:16px; margin:0 12px 0 0; font-weight:600 }
   .dot { width:10px; height:10px; border-radius:50%; background:var(--err) } .dot.on { background:var(--acc) }
   button, select, input { font:inherit; color:var(--fg); background:#21262d; border:1px solid var(--line); border-radius:6px; padding:6px 10px }
-  button { cursor:pointer } button:hover { border-color:#3d444d } button.primary { background:#238636; border-color:#2ea043 }
+  button { cursor:pointer } button:hover { border-color:#3d444d } button.primary { background:#17632e; border-color:#2ea043 }
   button.on { outline:2px solid currentColor }
   a { color:var(--z) }
   main { display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap:14px; padding:14px 18px }
@@ -31,6 +31,7 @@
   .hint { color:var(--dim); font-size:12px }
   [hidden] { display:none !important }
   button:disabled { opacity:.55; cursor:default }
+  button.primary:disabled { color:var(--dim); background:#21262d; border-color:var(--line); opacity:1 }
   .wide { grid-column:1/-1 }
   .controls { margin-top:10px }
   .table-wrap { overflow:auto }
