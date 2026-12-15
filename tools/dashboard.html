@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>E84 Board Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0e1116; --panel:#161b22; --line:#262d36; --fg:#e6edf3; --dim:#8b949e; --acc:#3fb950; --warn:#d29922; --err:#f85149;
+          --x:#ff6b6b; --y:#51cf66; --z:#4dabf7; }
+  * { box-sizing:border-box }
+  body { margin:0; font:14px/1.4 system-ui, Segoe UI, sans-serif; background:var(--bg); color:var(--fg) }
+  header { display:flex; gap:12px; align-items:center; padding:12px 18px; border-bottom:1px solid var(--line) }
+  header h1 { font-size:16px; margin:0 12px 0 0; font-weight:600 }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--err) } .dot.on { background:var(--acc) }
+  button, select, input { font:inherit; color:var(--fg); background:#21262d; border:1px solid var(--line); border-radius:6px; padding:6px 10px }
+  button { cursor:pointer } button:hover { border-color:#3d444d } button.primary { background:#238636; border-color:#2ea043 }
+  button.on { outline:2px solid currentColor }
+  main { display:grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap:14px; padding:14px 18px }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px }
+  .card h2 { margin:0 0 8px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); font-weight:600 }
+  .big { font-size:28px; font-variant-numeric:tabular-nums; font-weight:600 } .unit { color:var(--dim); font-size:14px; margin-left:4px }
+  .row { display:flex; gap:18px; flex-wrap:wrap; align-items:baseline }
+  canvas { width:100%; height:140px; display:block }
+  .legend span { margin-right:10px; font-size:12px } .legend i { display:inline-block; width:10px; height:3px; margin-right:4px; vertical-align:middle }
+  #log { height:180px; overflow:auto; font:12px/1.35 ui-monospace, Consolas, monospace; background:#0b0e13; border:1px solid var(--line); border-radius:6px; padding:8px; white-space:pre-wrap }
+  .btns { display:flex; gap:8px; flex-wrap:wrap }
+  .sw { width:34px; height:34px; border-radius:50%; border:2px solid var(--line); padding:0 }
+  #btnState { padding:2px 8px; border-radius:10px; background:#21262d; font-size:12px }
+  #btnState.pressed { background:var(--warn); color:#000 }
+  .hint { color:var(--dim); font-size:12px }
+</style>
+</head>
+<body>
+<header>
+  <div class="dot" id="dot"></div>
+  <h1>PSOC&nbsp;Edge E84 AI Kit</h1>
+  <label class="hint">Board <select id="board"><option value="">Browser serial picker</option></select></label>
+  <button id="refresh">Refresh ports</button>
+  <button class="primary" id="connect">Connect</button>
+  <label class="hint">Rate <select id="rate"><option>5</option><option selected>10</option><option>20</option><option>50</option><option>100</option></select> Hz</label>
+  <label class="hint" title="Serial link speed. The board always boots at 115200; faster speeds are negotiated (e84-shell 0.5.0+) and fall back to 115200 if they fail.">Link <select id="baud"><option selected>115200</option><option>1000000</option><option>2000000</option></select> baud</label>
+  <span class="hint" id="lps"></span>
+  <span class="hint" id="fw">firmware: e84-shell expected</span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Environment</h2>
+    <div class="row">
+      <div><div class="big" id="temp">–</div><span class="hint">°C (SHT40)</span></div>
+      <div><div class="big" id="rh">–</div><span class="hint">% RH</span></div>
+      <div><div class="big" id="press">–</div><span class="hint">hPa (DPS368)</span></div>
+      <div><div class="big" id="alt">–</div><span class="hint">m altitude (ISA)</span></div>
+    </div>
+    <canvas id="cPress"></canvas>
+    <div class="hint">Pressure (relative). Lift the board 1 m and watch it move ≈0.12 hPa.</div>
+  </section>
+
+  <section class="card">
+    <h2>Accelerometer <span class="hint">m/s²</span></h2>
+    <canvas id="cAcc"></canvas>
+    <div class="legend"><span><i style="background:var(--x)"></i>x <b id="ax"></b></span><span><i style="background:var(--y)"></i>y <b id="ay"></b></span><span><i style="background:var(--z)"></i>z <b id="az"></b></span></div>
+  </section>
+
+  <section class="card">
+    <h2>Gyroscope <span class="hint">°/s</span></h2>
+    <canvas id="cGyr"></canvas>
+    <div class="legend"><span><i style="background:var(--x)"></i>x <b id="gx"></b></span><span><i style="background:var(--y)"></i>y <b id="gy"></b></span><span><i style="background:var(--z)"></i>z <b id="gz"></b></span></div>
+  </section>
+
+  <section class="card">
+    <h2>Sound <span class="hint">2 PDM mics, 16 kHz</span></h2>
+    <div class="row">
+      <div><div class="big" id="micdb">–</div><span class="hint">dBFS level</span></div>
+      <div><div class="big" id="micpk">–</div><span class="hint">dBFS peak</span></div>
+      <div><div class="big" id="miczc">–</div><span class="hint">Hz (zero-crossing pitch estimate)</span></div>
+    </div>
+    <canvas id="cMic"></canvas>
+    <div class="legend"><span><i style="background:var(--x)"></i>left mic</span><span><i style="background:var(--z)"></i>right mic</span><span class="hint">Clap or whistle near the board.</span></div>
+  </section>
+
+  <section class="card">
+    <h2>Radar <span class="hint">BGT60TR13C 60 GHz · presence preset</span></h2>
+    <div class="row">
+      <div><div class="big" id="rpres">–</div><span class="hint">presence</span></div>
+      <div><div class="big" id="rrange">–</div><span class="hint">m to the moving target</span></div>
+      <div><div class="big" id="rsnr">–</div><span class="hint">motion SNR</span></div>
+    </div>
+    <canvas id="cRadar"></canvas>
+    <div class="hint">Range profile, updated every second (0 m on the left; grey = static reflections, green = motion).</div>
+  </section>
+
+  <section class="card">
+    <h2>Compass <span class="hint">BMM350 magnetometer · I3C</span></h2>
+    <div class="row">
+      <div><div class="big" id="mhead">–</div><span class="hint">° heading <span id="mtilt"></span></span></div>
+      <div><div class="big" id="mabs">–</div><span class="hint">µT |m|</span></div>
+      <div><div class="big" id="mtemp">–</div><span class="hint">°C sensor</span></div>
+    </div>
+    <div class="legend"><span><i style="background:var(--x)"></i>x <b id="mx"></b></span><span><i style="background:var(--y)"></i>y <b id="my"></b></span><span><i style="background:var(--z)"></i>z <b id="mz"></b></span></div>
+    <div class="hint">Run <code>mag cal start</code>, rotate the board in all directions, then <code>mag cal stop</code>. Axis mapping not bench-validated yet.</div>
+  </section>
+
+  <section class="card">
+    <h2>Controls</h2>
+    <div class="btns" style="margin-bottom:10px">
+      <button id="led1" style="color:#3fb950">LED1 green</button>
+      <button id="led2" style="color:#4dabf7">LED2 blue</button>
+      <span class="hint" style="align-self:center">User button SW1: <span id="btnState">released</span></span>
+    </div>
+    <div class="btns" id="rgb"></div>
+    <p class="hint">RGB LED colour (8 on/off combinations).</p>
+    <h2 style="margin-top:12px">Console</h2>
+    <div class="btns">
+      <input id="cmd" placeholder="help · info · i2cscan · read all · i2cr 77 0d 1" style="flex:1">
+      <button id="send">Send</button>
+    </div>
+    <div id="log" style="margin-top:8px"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let port, writer, reading = false, ledState = [0, 0];
+let reader = null, readDone = null, linkBaud = 115200, switching = false, lastLine = 0, nSamples = 0;
+const waiters = [];   // pending expect() calls: {pred, resolve}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const N = 300;
+const series = { acc: [[], [], []], gyr: [[], [], []], press: [[]], mic: [[], []] };
+let profile = null, profTimer = null, radarLive = false;
+
+function log(s, cls) { const el = $('log'); el.textContent += s + '\n'; if (el.textContent.length > 20000) el.textContent = el.textContent.slice(-15000); el.scrollTop = el.scrollHeight; }
+
+async function send(line) { if (!writer) return; await writer.write(new TextEncoder().encode(line + '\n')); }
+
+// Wait for the first JSON line matching pred (optionally sending something first). Resolves null on timeout.
+function expect(pred, ms, action) {
+  return new Promise(resolve => {
+    const w = { pred, resolve };
+    const t = setTimeout(() => { const i = waiters.indexOf(w); if (i >= 0) waiters.splice(i, 1); resolve(null); }, ms);
+    w.resolve = d => { clearTimeout(t); resolve(d); };
+    waiters.push(w);
+    if (action) action().catch(() => {});
+  });
+}
+
+// Open (or re-open) the port at a given speed. A Web Serial port's speed can only change by close + open,
+// after the reader and writer locks are released. bufferSize: the default 255 B overruns at 1-2 Mbaud.
+async function openAt(baud) {
+  await port.open({ baudRate: baud, bufferSize: 65536 });
+  writer = port.writable.getWriter();
+  readDone = readLoop();
+}
+async function closePort() {
+  reading = false;
+  try { if (reader) await reader.cancel(); } catch {}
+  try { await readDone; } catch {}
+  try { writer.releaseLock(); } catch {}
+  writer = null;
+  try { await port.close(); } catch (e) { log('close: ' + e.message); }
+}
+async function reopen(baud) { await closePort(); await openAt(baud); }
+const ping = ms => expect(d => 'pong' in d, ms, () => send('\nping'));
+
+// e84-shell "baud" handshake: ack at the old speed, both sides switch, "baud ok" confirmed at the new speed.
+// On failure: wait out the firmware's 2 s revert, re-open at 115200; if silent there, try the target speed
+// (the firmware may have committed with the ack lost). Returns the speed the link ends up at (or null).
+async function setLink(baud) {
+  if (baud === linkBaud) return linkBaud;
+  const prev = linkBaud;
+  switching = true;
+  try {
+    const t0 = performance.now();
+    const ack = await expect(d => d.cmd === 'baud' || d.ok === false, 1500, () => send(`\nbaud ${baud}`));
+    if (!ack || ack.ok === false) {
+      log(`baud ${baud}: ` + (ack ? ack.err + ' (needs e84-shell 0.5.0+)' : 'no reply'));
+      if (ack) return linkBaud;
+    } else {
+      await reopen(baud);
+      const ok = await expect(d => d.cmd === 'baud ok', 1200, () => send('\nbaud ok'));
+      if (ok && ok.rate === baud) { linkBaud = baud; log(`link at ${baud} baud`); return baud; }
+      log(`baud ${baud}: no confirmation, falling back to 115200`);
+    }
+    await sleep(Math.max(0, 2300 - (performance.now() - t0)));
+    // Target speed first: the board may have committed with its confirmation lost, and a 115200 ping would
+    // trip its link watchdog (e84-shell 0.5.1+) and knock it back. Fast-rate bytes don't bother a board at 115200.
+    for (const b of [...new Set([baud, 115200, prev])]) {
+      await reopen(b);
+      linkBaud = b;
+      if (await ping(800)) { log(`link at ${b} baud`); return b; }
+    }
+    // Last resort, like e84.py: NUL bytes at 115200 trip the link watchdog of a board stuck at a fast speed.
+    await reopen(115200); linkBaud = 115200;
+    await send('\0'.repeat(32)); await sleep(300);
+    if (await ping(800)) { log('link at 115200 baud'); return 115200; }
+    log('board not answering at any speed (reset it, then reconnect)');
+    return null;
+  } finally {
+    switching = false;
+    $('baud').value = String(linkBaud);
+  }
+}
+
+async function startStreams() {
+  await send(`stream ${$('rate').value} all`);
+  clearInterval(profTimer);
+  profTimer = setInterval(() => {
+    if (!switching && radarLive) send('radar profile').catch(e => log(e.message));
+  }, 1000);
+}
+
+async function changeLink() {
+  if (!port || switching) return;
+  clearInterval(profTimer); profTimer = null;
+  await send('stream off');                 // "baud" stops the stream anyway; restart it afterwards
+  await setLink(Number($('baud').value));
+  await send('echo 0');
+  await startStreams();
+}
+
+let localKits = [];
+let localToken = '';
+async function refreshPorts() {
+  const choice = $('board');
+  const previous = choice.value;
+  try {
+    const r = await fetch('/api/kits', {cache: 'no-store'});
+    if (!r.ok) return;
+    ({kits: localKits, token: localToken} = await r.json());
+    choice.replaceChildren(new Option('Browser serial picker', ''));
+    for (const kit of localKits) choice.add(new Option(kit.port + ' · ' + kit.serial.slice(-8), kit.serial));
+    if (Array.from(choice.options).some(o => o.value === previous && previous)) choice.value = previous;
+    else if (localKits.length === 1) choice.value = localKits[0].serial;
+  } catch {
+    // The HTML also works from a static server through the browser serial picker.
+  }
+}
+
+class LocalPort {
+  constructor(kit) { this.kit = kit; }
+  async request(route, body) {
+    const r = await fetch('/api/' + route, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-E84-Token': localToken},
+      body: JSON.stringify(body),
+      keepalive: route === 'close',
+      signal: AbortSignal.timeout(3000)
+    });
+    if (!r.ok) throw Error((await r.json()).error);
+    return r;
+  }
+  async open({baudRate}) {
+    const {id} = await (await this.request('open', {...this.kit, baud: baudRate})).json();
+    this.id = id;
+    this.readable = new ReadableStream({
+      pull: async controller => {
+        while (this.id === id && this.readable) {
+          try {
+            const bytes = new Uint8Array(await (await this.request('read', {id})).arrayBuffer());
+            if (bytes.length) { controller.enqueue(bytes); return; }
+            await sleep(25);
+          } catch (e) {
+            this.readable = null;
+            controller.error(e);
+            return;
+          }
+        }
+      },
+      cancel: () => { this.readable = null; }
+    });
+    this.writable = new WritableStream({
+      write: data => this.request('write', {id, text: new TextDecoder().decode(data)})
+    });
+  }
+  async close() {
+    const id = this.id;
+    this.id = null;
+    if (id) await this.request('close', {id});
+  }
+}
+
+async function connect() {
+  const kit = localKits.find(k => k.serial === $('board').value);
+  if (!kit && !('serial' in navigator)) { log('Start the dashboard from e84, or use Chrome or Edge for Web Serial.'); return; }
+  try {
+    port = kit ? new LocalPort(kit) : await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x04B4, usbProductId: 0xF155 }] });
+    linkBaud = 115200;
+    await openAt(115200);
+    await send('\0'.repeat(32));
+    await sleep(150);
+    if (!await ping(1000)) throw Error('No e84-shell reply. Check the board firmware and cable.');
+    $('dot').classList.add('on'); $('connect').textContent = 'Disconnect';
+    $('board').disabled = true;
+    await send('echo 0'); await send('stream off'); await send('info');
+    if (Number($('baud').value) !== 115200) { await setLink(Number($('baud').value)); await send('echo 0'); }
+    await startStreams();
+  } catch (e) {
+    log('Connect failed: ' + e.message);
+    if (port) await disconnect();
+  }
+}
+
+async function disconnect() {
+  clearInterval(profTimer); profTimer = null;
+  try { await send('stream off'); } catch {}
+  if (linkBaud !== 115200 && !switching) { try { await setLink(115200); } catch {} }   // leave the board at its boot speed
+  switching = true;                        // keeps the watchdog away while closing
+  await closePort();
+  switching = false;
+  port = null; $('dot').classList.remove('on'); $('connect').textContent = 'Connect';
+  $('board').disabled = false;
+  radarLive = false; profile = null;
+}
+
+// Reads lines until closePort(). Web Serial reports framing / buffer-overrun / break errors (likely at 1-2 Mbaud
+// and around a speed change) by erroring port.readable and then offering a fresh one: re-attach to it instead
+// of stopping. A fatal error leaves port.readable null, which ends the loop.
+async function readLoop() {
+  reading = true;
+  while (reading && port && port.readable) {
+    const dec = new TextDecoderStream();
+    const closed = port.readable.pipeTo(dec.writable).catch(() => {});
+    reader = dec.readable.getReader();
+    let buf = '';                          // a partial line from before an error is dropped
+    try {
+      for (;;) {
+        const r = await reader.read();
+        if (r.done) break;
+        buf += r.value;
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) { handleLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
+      }
+    } catch (e) {
+      if (reading) log('read error: ' + (e && e.message));
+    } finally {
+      try { await reader.cancel(); } catch {}
+      try { reader.releaseLock(); } catch {}
+      reader = null;
+      await closed;                        // port.readable is unlocked once the pipe has ended
+    }
+  }
+}
+
+function handleLine(line) {
+  if (!line) return;
+  const j = line.indexOf('{');             // junk (glitch bytes around a speed change) may precede the JSON
+  if (j < 0) { log(line); return; }
+  let d; try { d = JSON.parse(line.slice(j)); } catch { log(line); return; }
+  lastLine = performance.now();
+  for (const w of waiters.slice()) if (w.pred(d)) { waiters.splice(waiters.indexOf(w), 1); w.resolve(d); }
+  if ('t' in d) { nSamples++; update(d); return; }      // stream sample: don't spam the log
+  if (d.bin_m && d.static) { profile = d; return; }
+  if (d.fw) $('fw').textContent = `firmware: ${d.fw} ${d.ver} · sensors: ` + Object.entries(d.sensors).map(([k, v]) => `${k} ${v ? '✓' : '✗'}`).join(' ');
+  log(line);
+}
+
+const fmt = (v, n = 2) => v == null ? '–' : v.toFixed(n);
+function push(arr, v) { arr.push(v); if (arr.length > N) arr.shift(); }
+
+function update(d) {
+  if (d.acc) { d.acc.forEach((v, i) => push(series.acc[i], v)); ['ax', 'ay', 'az'].forEach((k, i) => $(k).textContent = fmt(d.acc[i])); }
+  if (d.gyr) { d.gyr.forEach((v, i) => push(series.gyr[i], v)); ['gx', 'gy', 'gz'].forEach((k, i) => $(k).textContent = fmt(d.gyr[i], 1)); }
+  if (d.temp != null) { $('temp').textContent = fmt(d.temp, 1); $('rh').textContent = fmt(d.rh, 1); }
+  if (d.press_hpa != null) { $('press').textContent = fmt(d.press_hpa, 2); $('alt').textContent = fmt(d.alt_m, 1); push(series.press[0], d.press_hpa); }
+  if (d.mic_db) {
+    d.mic_db.forEach((v, i) => push(series.mic[i], v));
+    $('micdb').textContent = fmt(Math.max(...d.mic_db), 1); $('micpk').textContent = fmt(Math.max(...d.mic_peak_db), 1);
+    $('miczc').textContent = fmt(d.mic_zc_hz, 0);
+  }
+  radarLive = d.radar_live === true;
+  if (!radarLive) profile = null;
+  if (d.presence != null) {
+    const p = $('rpres');
+    p.textContent = d.radar_live === false ? 'no signal' : (d.presence ? 'YES' : 'no');
+    p.style.color = d.presence ? 'var(--acc)' : 'var(--dim)';
+    $('rrange').textContent = d.presence ? fmt(d.range_m, 2) : '–'; $('rsnr').textContent = fmt(d.snr, 1);
+  }
+  if ('mag' in d) {
+    const m = d.mag;
+    ['mx', 'my', 'mz'].forEach((k, i) => $(k).textContent = m ? fmt(m[i], 1) : '–');
+    $('mabs').textContent = m ? fmt(Math.hypot(m[0], m[1], m[2]), 1) : '–';
+    $('mhead').textContent = fmt(d.heading, 0); $('mtemp').textContent = fmt(d.mag_temp, 1);
+    $('mtilt').textContent = d.heading == null ? '' : (d.tilt_ok ? '(tilt-compensated)' : '(not tilt-compensated)');
+  }
+  if (d.btn != null) { const b = $('btnState'); b.textContent = d.btn ? 'PRESSED' : 'released'; b.classList.toggle('pressed', !!d.btn); }
+}
+
+function draw(id, sets, colors, fixed) {
+  const c = $(id), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  let lo = Infinity, hi = -Infinity;
+  sets.forEach(s => s.forEach(v => { lo = Math.min(lo, v); hi = Math.max(hi, v); }));
+  if (!isFinite(lo)) return;
+  if (fixed) { lo = Math.min(lo, -fixed); hi = Math.max(hi, fixed); }
+  if (hi - lo < 1e-6) { hi += 0.5; lo -= 0.5; }
+  const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
+  g.strokeStyle = '#262d36'; g.lineWidth = 1; g.beginPath();
+  if (lo < 0 && hi > 0) { const y0 = h - (0 - lo) / (hi - lo) * h; g.moveTo(0, y0); g.lineTo(w, y0); } g.stroke();
+  sets.forEach((s, k) => {
+    g.strokeStyle = colors[k]; g.lineWidth = 1.5; g.beginPath();
+    s.forEach((v, i) => { const x = i / (N - 1) * w, y = h - (v - lo) / (hi - lo) * h; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+  });
+  g.fillStyle = '#8b949e'; g.font = '11px system-ui'; g.fillText(hi.toFixed(2), 4, 12); g.fillText(lo.toFixed(2), 4, h - 4);
+}
+
+function drawProfile() {
+  const c = $('cRadar'), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  if (!profile) return;
+  const n = profile.static.length, bw = w / n;
+  const db = v => 20 * Math.log10(Math.max(v, 1));            // log scale, 0..~90 dB
+  const smax = Math.max(...profile.static.map(db), 1), mmax = Math.max(...profile.motion.map(db), 1);
+  for (let k = 1; k < n; k++) {
+    const hs = db(profile.static[k]) / smax * (h - 16), hm = db(profile.motion[k]) / mmax * (h - 16);
+    g.fillStyle = '#30363d'; g.fillRect(k * bw, h - hs, bw - 1, hs);
+    g.fillStyle = 'rgba(63,185,80,.85)'; g.fillRect(k * bw + bw * 0.25, h - hm, bw * 0.5, hm);
+  }
+  g.fillStyle = '#8b949e'; g.font = '11px system-ui';
+  for (let m = 0; m <= n * profile.bin_m; m += 2) g.fillText(m + ' m', m / profile.bin_m * bw + 2, 11);
+}
+
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function frame() {
+  const xyz = [css('--x'), css('--y'), css('--z')];
+  draw('cAcc', series.acc, xyz, 10); draw('cGyr', series.gyr, xyz, 50); draw('cPress', series.press, ['#d29922']);
+  draw('cMic', series.mic, [css('--x'), css('--z')]); drawProfile();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// controls
+$('connect').onclick = async () => {
+  $('connect').disabled = true;
+  try { await (port ? disconnect() : connect()); }
+  finally { $('connect').disabled = false; }
+};
+$('refresh').onclick = refreshPorts;
+refreshPorts();
+$('rate').onchange = () => send(`stream ${$('rate').value} all`);
+$('baud').onchange = () => { if (port) changeLink(); };
+// samples/s, and a watchdog: if the board goes silent at a fast speed, probe the fast speed first (it was only
+// busy, e.g. a slow 'mag init', or it stopped its stream after a line glitch) and then 115200 (it was reset).
+// The order matters: on e84-shell 0.5.1+ a 115200 ping knocks a board that is fine at the fast speed back to
+// 115200 (link watchdog). If neither answers, stay at the fast speed so the watchdog tries again. 'radar profile' is sent every second, so a live link always answers.
+setInterval(async () => {
+  $('lps').textContent = port ? `${nSamples} samples/s @ ${linkBaud}` : '';
+  nSamples = 0;
+  if (port && !switching && linkBaud !== 115200 && performance.now() - lastLine > 3000) {
+    switching = true;
+    const prev = linkBaud;
+    log(`no data for 3 s at ${prev} baud: probing ${prev} and 115200 (board reset?)`);
+    let got = null;
+    try {
+      for (const b of [prev, 115200]) {
+        await reopen(b); linkBaud = b;
+        if (await ping(800)) { got = b; break; }
+      }
+      if (!got) {
+        await reopen(prev); linkBaud = prev;   // stay fast: the watchdog retries in 3 s
+        log(`board silent at ${prev} and 115200; retrying (reset it, or Disconnect)`);
+      } else {
+        log(`link at ${got} baud`);
+        await send('echo 0'); await send('stream off');
+      }
+      $('baud').value = String(linkBaud); lastLine = performance.now();
+    } catch (e) {
+      log('Connection lost: ' + e.message);
+      await disconnect();
+    } finally { switching = false; }
+    if (got && port) await startStreams();
+  }
+}, 1000);
+[1, 2].forEach(n => $('led' + n).onclick = () => { ledState[n - 1] ^= 1; $('led' + n).classList.toggle('on', !!ledState[n - 1]); send(`led ${n} ${ledState[n - 1]}`); });
+const colors = [['off', 0, 0, 0, '#333'], ['red', 1, 0, 0, '#f33'], ['green', 0, 1, 0, '#3f3'], ['blue', 0, 0, 1, '#38f'],
+                ['yellow', 1, 1, 0, '#ff3'], ['magenta', 1, 0, 1, '#f3f'], ['cyan', 0, 1, 1, '#3ff'], ['white', 1, 1, 1, '#fff']];
+colors.forEach(([n, r, g, b, c]) => { const el = document.createElement('button'); el.className = 'sw'; el.title = n; el.style.background = c; el.onclick = () => send(`rgb ${r} ${g} ${b}`); $('rgb').appendChild(el); });
+const sendCmd = () => { const v = $('cmd').value.trim(); if (v) { log('> ' + v); send(v); $('cmd').value = ''; } };
+$('send').onclick = sendCmd; $('cmd').onkeydown = e => { if (e.key === 'Enter') sendCmd(); };
+</script>
+</body>
+</html>

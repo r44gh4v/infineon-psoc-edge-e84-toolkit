@@ -1,0 +1,27 @@
+# Downloaded vendor apps and generated SDK trees. Recreate with Project Creator.
+/workspace/*
+!/workspace/README.md
+/downloads/
+/firmware/*
+!/firmware/README.md
+
+# Per-board flash snapshots and machine-local records.
+/backups/oob-*/
+/logs/*
+!/logs/README.md
+/tools/admin-cleanup.*
+/tools/local/
+/tools/dev/
+/lab-notes/
+
+# Host environment and generated assets.
+/.venv/
+__pycache__/
+*.py[cod]
+.vscode/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.csv
