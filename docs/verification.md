@@ -12,7 +12,16 @@ These are bench results for KIT_PSE84_AI on Windows, using the USB-camera varian
 | Wi-Fi and BLE | The stock Wi-Fi example reported 11 distinct access points in a dedicated bench check and populated the dashboard table. Chrome connected to the stock BLE Find Me demo via Web Bluetooth. UART confirmed both the mild-alert and clear writes. | Separate firmware images. Association, local IP traffic and simultaneous radio operation remain separate tests. |
 | Radar | The stock CM55 gesture example produced 421 inference outputs over 65 seconds. Its dashboard profile displayed labels, scores and 87 new outputs over 15 seconds. A controlled shell test produced 499 frames in 50 seconds with the bounded reader. Substituting the vendor FIFO call into that shell caused a stall with the RX overflow flag set. | Different radar paths and presets. Gesture accuracy and failure of the stock example require separate evidence. |
 | ML profiler | The CM55 + Ethos-U55 local example passed all 100 supplied regression inputs. The dashboard extracted average CPU and NPU times of 219.86 µs and 457.58 µs from the reported cycles and clocks. | One supplied model in Debug. Use your own model and inputs to measure application performance. |
-| Vision, display and audio output | The [dashboard guide](dashboard.md) points to Infineon's USB camera viewer, DSI display, USB audio, and physical speaker examples. | These accessory paths remain separate validation tasks. |
+| Display and audio output | The [dashboard guide](dashboard.md) points to Infineon's DSI display, USB audio and physical speaker examples. | The physical panel and speaker remain separate validation tasks. |
+
+## Integrated Workbench and dashboard switching
+
+| Check | Result | Scope |
+|---|---|---|
+| Browser programming | The dashboard programmed and verified all four local images on COM9. Workbench 0.6.2-dev was restored and streamed at 10 samples/s. | One kit with a verified factory backup and local firmware builds. |
+| Integrated Workbench radios | Two dashboard scans returned five and four access points. Find Me advertising and a BLE Immediate Alert write were observed on the same Workbench build. | Wi-Fi association and IP traffic remain separate tests. |
+| Firmware routing | Workbench reported its version. Radar and ML switched views after distinctive UART output. The dashboard reused the verified flash record for the camera. | An externally flashed camera image can require manual selection. |
+| Native USB camera and Face ID | The Web Serial picker opened COM9. The viewer counted 1,226 frames and six CRC errors, reported enrollment complete, and counted one known face. | One camera and one consenting participant. A legacy viewer checksum fix is served by the dashboard. No accuracy or calibration claim follows from this check. |
 
 ## Tabbed dashboard browser checks
 
