@@ -28,7 +28,8 @@ If an image says **build required**, build its reference application using the i
 2. Connect the supplied USB camera to **J2** on the kit. Keep **J1** connected to the computer for programming and serial video.
 3. Disconnect the dashboard serial session, then use **Firmware → USB camera and Face ID → Flash → Flash selected board**.
 4. Close the dialog and click **Open camera viewer** in the Workbench. In a Chromium browser with Web Serial, click **Connect Device**, select the same COM port, then click **Start Stream**. The viewer opens the port at 2,000,000 baud and shows video plus the model's face-detection metadata. If the port is busy, close other terminals and disconnect the dashboard.
-5. To switch labs, click **Stop Stream** and **Disconnect** in the camera viewer first. Return to the dashboard's **Firmware** picker.
+5. To test recognition, click **Enroll User** and follow the pose prompts with a consenting participant. Wait for **Enrollment completed**, then check that the viewer counts the participant as a known face.
+6. To switch labs, click **Stop Stream** and **Disconnect** in the camera viewer first. Return to the dashboard's **Firmware** picker.
 
 The dashboard serves a compatibility fix for older Infineon camera viewers whose checksum differs from the kit firmware. Open the viewer through the dashboard so the fix is applied.
 
