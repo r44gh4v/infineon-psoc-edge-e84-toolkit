@@ -12,6 +12,7 @@ const gestureScores = new Map();
 let gestureCount = 0;
 let bleDevice = null;
 let alertLevel = null;
+let integratedBle = false;
 const alertService = 0x1802;
 const alertCharacteristic = 0x2a06;
 
@@ -19,9 +20,12 @@ function syncPanelControls() {
   const mode = $("mode").value;
   document.body.dataset.mode = mode;
   $("profileTitle").textContent = $("mode").selectedOptions[0].textContent;
-  $("mode").disabled = Boolean(port) || $("connect").disabled;
+  $("firmwareImage").disabled = $("refresh").disabled = $("firmwareOpen").disabled = $("board").disabled = firmwareBusy || Boolean(port) || $("connect").disabled;
   $("consoleBaud").disabled = Boolean(port);
+  $("connect").hidden = mode === "camera" && !port;
   document.querySelectorAll("[data-profile]").forEach(el => { el.hidden = el.dataset.profile !== mode; });
+  if (mode === "shell" && integratedBle) $("bleWorkbench").hidden = false;
+  $("bleStart").hidden = mode !== "shell" || !integratedBle;
   const unavailable = !port || panelBusy || switching || $("connect").disabled;
   document.querySelectorAll("[data-shell-action]").forEach(el => { el.disabled = unavailable; });
   $("send").disabled = $("cmd").disabled = unavailable || (mode !== "shell" && mode !== "console");
@@ -30,11 +34,14 @@ function syncPanelControls() {
   if (port) $("connectionLabel").textContent = $("connect").textContent === "Disconnect"
     ? (mode === "shell" && !streamEnabled ? "Paused" : "Connected")
     : "Connecting";
-  else if (document.body.dataset.preview !== "true") $("connectionLabel").textContent = "Disconnected";
+  else if (!document.body.dataset.source) $("connectionLabel").textContent = "Disconnected";
 }
 
 function resetPanelSession() {
   streamEnabled = true;
+  integratedBle = false;
+  $("sensorCheckStatus").textContent = "";
+  $("shellWifi").hidden = true;
   startedRadarHere = false;
   scanNumber = 0;
   wifiResults.clear();
@@ -110,6 +117,9 @@ function handlePanelPacket(d) {
     requestRender();
   }
   if (d.fw) {
+    integratedBle = d.ver === "0.6.2-dev";
+    $("shellWifi").hidden = !(d.ver === "0.6.1-dev" || integratedBle);
+    syncPanelControls();
     $("boardDetails").textContent = [d.board, d.core, "uptime " + Math.round(d.uptime_ms / 1000) + " s",
       "UART frame errors " + (d.rx_frame_err ?? "–"), "mic overruns " + (d.mic_overflows ?? "–")].join(" · ");
   }
@@ -230,6 +240,31 @@ panelAction("sampleOnce", async () => {
   try { await requestPanel("read " + $("group").value, sensorTimestamp); }
   finally { if (streamEnabled) await startStreams(); }
 });
+panelAction("sensorCheck", async () => {
+  const status = $("sensorCheckStatus");
+  status.textContent = "Reading board sensors…";
+  const wasStreaming = streamEnabled;
+  try {
+    if (wasStreaming) await requestPanel("stream off", d => d.cmd === "stream");
+    const sample = await requestPanel("read all", sensorTimestamp);
+    const vector = values => Array.isArray(values) && values.length > 0 && values.every(Number.isFinite);
+    const checks = [
+      ["Motion", vector(sample.acc) && vector(sample.gyr)],
+      ["Temperature and humidity", Number.isFinite(sample.temp) && Number.isFinite(sample.rh)],
+      ["Pressure", Number.isFinite(sample.press_hpa)],
+      ["Magnetometer", vector(sample.mag)],
+      ["Microphones", vector(sample.mic_db)],
+      ["Board I/O", Number.isFinite(sample.btn) && vector(sample.led) && vector(sample.rgb)],
+    ];
+    status.textContent = checks.map(([name, pass]) => name + (pass ? " ✓" : " unavailable")).join(" · ")
+      + (sample.radar_live ? " · Radar live ✓" : " · Radar inactive. Enable it in the Radar tab to check it.");
+  } catch (error) {
+    status.textContent = "Sensor check did not finish.";
+    throw error;
+  } finally {
+    if (wasStreaming) await startStreams();
+  }
+});
 $("record").onclick = () => {
   if (recording) { finishRecording(); return; }
   captured = [];
@@ -331,7 +366,10 @@ $("blePair").onclick = async () => {
   $("blePair").disabled = true;
   try {
     bleDevice = await navigator.bluetooth.requestDevice({filters:[{name:"Find Me Target"}], optionalServices:[alertService]});
-    if ($("mode").value !== "ble") return;
+    if ($("mode").value !== "ble" && !($("mode").value === "shell" && integratedBle)) {
+      disconnectBluetooth();
+      return;
+    }
     const server = await bleDevice.gatt.connect();
     bleDevice.addEventListener("gattserverdisconnected", () => {
       alertLevel = null;
@@ -354,10 +392,55 @@ document.querySelectorAll("[data-alert]").forEach(button => {
     if (!alertLevel) return;
     try {
       await alertLevel.writeValueWithoutResponse(Uint8Array.of(Number(button.dataset.alert)));
-      $("bleGattStatus").textContent = "Sent level " + button.dataset.alert + " · check the board's UART confirmation";
+      $("bleGattStatus").textContent = "Sent alert level " + button.dataset.alert;
+      if ($("mode").value === "shell" && integratedBle && port && !panelBusy) {
+        const sample = await requestPanel("ble", d => d.cmd === "ble");
+        $("bleGattStatus").textContent += " · board reports " + sample.alert;
+      }
     } catch (error) { $("bleGattStatus").textContent = error.message; }
   };
 });
 if (!navigator.bluetooth) $("bleGattStatus").textContent = "Browser Bluetooth is unavailable. Use a BLE client with Immediate Alert Service.";
 syncBluetooth();
 syncPanelControls();
+
+panelAction("shellWifiScan", async () => {
+  const rows = $("shellWifiRows");
+  const status = $("shellWifiStatus");
+  rows.replaceChildren();
+  status.textContent = "Scanning…";
+  try {
+    await requestPanel("wifi scan", d => d.cmd === "wifi scan");
+    const deadline = performance.now() + 20000;
+    while (performance.now() < deadline && port) {
+      const data = await requestPanel("wifi next", d => ["wifi", "wifi next"].includes(d.cmd));
+      if (data.cmd === "wifi next") {
+        const bytes = Uint8Array.from(data.ssid_hex.match(/../g) || [], byte => parseInt(byte, 16));
+        const row = rows.insertRow();
+        for (const value of [new TextDecoder().decode(bytes) || "(hidden)", data.bssid, data.rssi, data.channel]) {
+          row.insertCell().textContent = value;
+        }
+      } else if (!data.busy && !data.queued) {
+        if (data.result) throw Error("Radio returned " + data.result);
+        status.textContent = rows.rows.length + " results" + (data.dropped ? " · " + data.dropped + " dropped" : "");
+        return;
+      } else if (!data.queued) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+    }
+    throw Error("Wi-Fi scan did not finish");
+  } catch (error) {
+    status.textContent = error.message;
+    throw error;
+  }
+});
+panelAction("bleStart", async () => {
+  const status = $("bleUartStatus");
+  status.textContent = "Starting Bluetooth…";
+  let state = await requestPanel("ble on", d => d.cmd === "ble");
+  for (let attempt = 0; !state.ready && !state.result && attempt < 20; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    state = await requestPanel("ble", d => d.cmd === "ble");
+  }
+  status.textContent = state.ready ? "Advertising as Find Me Target." : "Bluetooth did not start.";
+});

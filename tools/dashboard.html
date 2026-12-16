@@ -9,23 +9,44 @@
 <body>
 <a href="#main" class="skip-link">Skip to dashboard</a>
 <header class="connection-bar">
-  <div class="identity"><h1>E84 Workbench</h1></div>
+  <h1 class="sr-only">E84 Workbench</h1>
+  <div hidden><select id="mode"><option value="shell">Sensor dashboard</option><option value="wifi">Wi-Fi Scan</option><option value="ble">BLE Find Me</option><option value="gesture">Radar gestures</option><option value="ml">ML profiler</option><option value="camera">Kit camera and Face ID</option><option value="media">Computer USB media</option><option value="console">Other labs / UART</option></select></div>
   <div class="connection-controls">
-  <label>Profile <select id="mode"><option value="shell">Sensor dashboard</option><option value="wifi">Wi-Fi Scan</option><option value="ble">BLE Find Me</option><option value="gesture">Radar gestures</option><option value="ml">ML profiler</option><option value="media">USB media</option><option value="console">Other labs / UART</option></select></label>
-  <label class="serial-control">Board <select id="board"><option value="">Browser serial picker</option></select></label>
-  <button class="serial-control" id="refresh" title="Refresh serial ports">Refresh</button>
-  <button class="primary serial-control" id="connect">Connect</button>
-  <label data-profile="shell">Rate (Hz) <select id="rate" data-shell-action><option>5</option><option selected>10</option><option>20</option><option>50</option><option>100</option></select></label>
-  <label data-profile="shell">Link (baud) <select id="baud" data-shell-action><option selected>115200</option><option>1000000</option><option>2000000</option></select></label>
+    <label>Board <select id="board"><option value="">Browser serial picker</option></select></label>
+    <button id="refresh" aria-label="Refresh boards" title="Refresh boards">↻</button>
+    <label>Firmware <select id="firmwareImage" aria-describedby="firmwareHint"></select></label>
+    <button type="button" id="firmwareOpen">Flash</button>
+    <button class="primary serial-control" id="connect">Connect</button>
+    <span class="connection-state"><span class="dot" id="dot"></span><span id="connectionLabel" role="status">Disconnected</span></span>
+    <button id="preview" data-profile="shell">Demo data</button>
+    <button id="setupLink">Setup</button>
   </div>
-  <div class="connection-state"><span class="dot" id="dot"></span><span id="connectionLabel" role="status">Disconnected</span></div>
-  <a class="button-link" href="#setup" id="setupLink">Setup</a>
 </header>
+<dialog id="firmwareDialog" aria-labelledby="firmwareTitle">
+  <h2 id="firmwareTitle">Flash a lab</h2>
+  <p>Select your kit in the Board menu and disconnect any serial session. For a factory kit, save its backup before the first flash.</p>
+  <strong id="imageName"></strong>
+  <p id="firmwareDescription"></p>
+  <p id="firmwareTarget"></p>
+  <p id="firmwareStatus" role="status"></p>
+  <div class="btns">
+    <button type="button" id="firmwareClose">Close</button>
+    <button type="button" id="firmwareBackup" disabled>Save or verify factory backup</button>
+    <button type="button" class="primary" id="firmwareFlash" disabled>Flash selected board</button>
+  </div>
+</dialog>
 <main class="workbench" id="main">
- <div class="page-head">
+ <div class="page-head"><span id="firmwareHint"></span>
   <div><h2 id="profileTitle" class="sr-only">Sensor dashboard</h2><p id="fw">Connect a board or load demo data.</p><p id="connectionError" role="alert" hidden></p></div>
   <span id="lps" class="telemetry-label"></span>
  </div>
+ <section class="card" data-profile="camera" hidden>
+  <h2>Kit camera and Face ID</h2>
+  <p>Connect the camera to J2 and keep J1 connected to the computer. Leave this dashboard disconnected so the camera viewer can open the kit’s serial port.</p>
+  <div class="btns"><button type="button" id="kitCameraToggle">Open camera viewer</button></div>
+  <p>In Chrome or Edge, click <strong>Connect Device</strong>, choose the kit’s COM port, then click <strong>Start Streaming</strong>.</p>
+  <iframe id="kitCameraViewer" title="Infineon camera and Face ID controls" allow="serial" hidden></iframe>
+ </section>
    <section class="card wide acquisition" data-profile="shell" aria-label="Acquisition settings">
     <div class="btns">
       <label>Stream <select id="group" data-shell-action><option value="all">All sensors</option><option value="imu">Motion</option><option value="env">Environment</option><option value="mic">Microphones</option><option value="compass">Compass and motion</option><option value="radar">Radar</option><option value="io">Button and LEDs</option></select></label>
@@ -34,7 +55,9 @@
       <button id="record" data-shell-action>Record</button>
       <button id="export" disabled>Export</button>
       <label>History <select id="historyWindow"><option value="10">10 s</option><option value="30" selected>30 s</option><option value="60">60 s</option></select></label>
-      <button id="preview">Demo data</button>
+  <label data-profile="shell">Rate (Hz) <select id="rate" data-shell-action><option>5</option><option selected>10</option><option>20</option><option>50</option><option>100</option></select></label>
+  <label data-profile="shell">Link (baud) <select id="baud" data-shell-action><option selected>115200</option><option>1000000</option><option>2000000</option></select></label>
+
       <span id="recordStatus" class="hint" role="status"></span>
     </div>
     <p id="panelError" class="hint" role="status" hidden></p>
@@ -58,7 +81,14 @@
     <div id="overviewRadar" class="chart-stage overview-chart" role="img" aria-label="Latest radar motion amplitude by distance"></div>
   </article>
  </div>
- <article class="card health-strip"><h3>Stream health</h3><div id="streamHealth">Waiting for data.</div><div id="sampleCoverage" class="coverage" aria-label="Sensor group update status"></div></article>
+ <article class="card" id="shellWifi" hidden>
+  <header class="card-header"><div><h3>Wi-Fi</h3><p>Scan for nearby access points using the kit.</p></div><button id="shellWifiScan" data-shell-action type="button">Scan Wi-Fi</button></header>
+  <p id="shellWifiStatus" role="status"></p>
+  <div class="table-scroll"><table><thead><tr><th scope="col">Network</th><th scope="col">BSSID</th><th scope="col">RSSI (dBm)</th><th scope="col">Channel</th></tr></thead><tbody id="shellWifiRows"></tbody></table></div>
+ </article>
+ <article class="card health-strip"><h3>Stream health</h3><div id="streamHealth">Waiting for data.</div><div id="sampleCoverage" class="coverage" aria-label="Sensor group update status"></div>
+  <div class="btns"><button type="button" id="sensorCheck" data-shell-action>Check sensor readings</button><span id="sensorCheckStatus" role="status"></span></div>
+ </article>
 </section>
  <section id="view-motion" class="workbench-view" data-view-panel="motion" role="tabpanel" aria-labelledby="tab-motion" hidden>
   <div class="split detail">
@@ -178,11 +208,12 @@
       <tbody id="wifiRows"></tbody>
     </table></div>
   </section>
-  <section class="card wide" data-profile="ble" hidden>
+  <section class="card wide" id="bleWorkbench" data-profile="ble" hidden>
     <h2>BLE Find Me</h2>
-    <p>Use Infineon's Find Me firmware. Connect serial to see the address and alert state. Use a Bluetooth-capable browser and select the intended Find Me Target.</p>
+    <p>Use a Bluetooth-capable browser and select the kit’s Find Me Target. Workbench can keep the sensor stream and Wi-Fi scans active during a BLE connection.</p>
     <p id="bleUartStatus" role="status">Waiting for demo output. Press SW2 to replay startup messages.</p>
     <div class="btns">
+      <button id="bleStart" data-shell-action hidden>Start kit Bluetooth</button>
       <button id="blePair">Connect Bluetooth</button>
       <button id="bleDisconnect" disabled>Disconnect Bluetooth</button>
       <button data-alert="0" disabled>Clear alert</button>
@@ -255,16 +286,18 @@
   </article>
  </div>
 </section>
-   <details class="card wide setup-area" id="setup">
-    <summary>Setup and troubleshooting</summary>
+   <dialog class="setup-area" id="setup">
+    <form method="dialog"><button>Close</button></form><h2>Setup and troubleshooting</h2>
     <ol>
       <li>Install Python 3.11 or newer. From the workshop root, run <code>.\tools\dashboard.cmd</code> on Windows or <code>sh tools/dashboard.sh</code> on macOS or Linux.</li>
       <li>For live data, plug USB into KitProg3 (J1) and close other serial clients. The launcher opens the dashboard in your default browser.</li>
-      <li>Choose the profile for your firmware and select its port. Start at 115200 baud. Use Demo data to try the sensor tabs without a board.</li>
+      <li>For Workbench, select Board and Connect. Demo data simulates sensors without opening a port.</li>
+      <li>First flash on Windows requires ModusToolbox Programming Tools. Select Board → Firmware → Flash. Save or verify the factory backup before choosing Flash selected board. Wait for verification.</li>
+      <li>Changing the picker only changes the view. This browser remembers verified flashes by probe serial. After external programming, select the image manually. Workbench confirms its version on Connect.</li>
       <li>Use Disconnect before flashing another app. If the app prints only at startup, press the board's reset button after connecting.</li>
     </ol>
-    <p><a href="https://github.com/r44gh4v/psoc-edge-e84-toolkit/blob/main/docs/dashboard.md">Read the full dashboard guide</a></p>
-  </details>
+    <p><a href="https://github.com/r44gh4v/infineon-psoc-edge-e84-toolkit/blob/main/docs/dashboard.md">Read the full dashboard guide</a></p>
+  </dialog>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -277,6 +310,138 @@ let profile = null, profTimer = null, radarLive = false;
 function log(s, cls) { const el = $('log'); el.textContent += s + '\n'; if (el.textContent.length > 20000) el.textContent = el.textContent.slice(-15000); el.scrollTop = el.scrollHeight; }
 
 async function send(line) { if (!writer) return; await writer.write(new TextEncoder().encode(line + '\n')); }
+
+let firmwareImages = [];
+let firmwareBusy = false;
+function closeKitCamera() {
+  const viewer = $('kitCameraViewer');
+  viewer.removeAttribute('src');
+  viewer.hidden = true;
+  $('kitCameraToggle').textContent = 'Open camera viewer';
+}
+$('kitCameraToggle').onclick = () => {
+  const viewer = $('kitCameraViewer');
+  if (!viewer.hidden) {
+    closeKitCamera();
+    return;
+  }
+  viewer.src = '/camera/face_id_web_streaming.html';
+  viewer.hidden = false;
+  $('kitCameraToggle').textContent = 'Close camera viewer';
+};
+$('mode').addEventListener('change', closeKitCamera);
+function selectedFirmware() {
+  return firmwareImages.find(image => image.id === $('firmwareImage').value);
+}
+function updateFirmwareDialog() {
+  const image = selectedFirmware();
+  const serial = $('board').value;
+  $('firmwareDescription').textContent = image ? image.description : '';
+  $('firmwareTarget').textContent = serial ? 'Probe serial ' + serial : 'Select a board from the Board menu.';
+  $('firmwareFlash').disabled = firmwareBusy || Boolean(port) || !serial || !localToken || !image?.available;
+  $('firmwareBackup').disabled = firmwareBusy || Boolean(port) || !serial || !localToken;
+}
+function imageMemory(id) {
+  if (!$('board').value) return;
+  try {
+    const key = 'e84.image.' + $('board').value;
+    if (id === undefined) return localStorage.getItem(key);
+    if (id) localStorage.setItem(key,id);
+    else localStorage.removeItem(key);
+  } catch {}
+}
+function chooseImage(restore = false) {
+  const picker = $('firmwareImage');
+  const saved = restore && imageMemory();
+  if (restore) picker.value = firmwareImages.some(i => i.id === saved) ? saved : 'sensors';
+  const image = selectedFirmware();
+  if (!image) return;
+  $('mode').value = image.profile;
+  $('mode').dispatchEvent(new Event('change'));
+  picker.title = image.description;
+  $('firmwareHint').textContent = image.description;
+  $('fw').textContent = saved === image.id ? 'Last verified here' : '';
+  $('firmwareOpen').hidden = !!image.tool;
+  updateFirmwareDialog();
+}
+async function loadImages() {
+  let catalog = [];
+  try {
+    const response = await fetch('/api/firmware');
+    if (response.ok) catalog = (await response.json()).images;
+  } catch {}
+  const tools = [...$('mode').options].filter(o => !catalog.length || ['media','console'].includes(o.value))
+    .map(o => ({id:o.value === 'shell' ? 'sensors' : o.value, label:o.text, profile:o.value,
+      tool:true, description:'Viewer only · no flashing'}));
+  firmwareImages = [...catalog,...tools];
+  const picker = $('firmwareImage');
+  picker.replaceChildren();
+  for (const [label,items] of [['Board firmware',catalog],['Other viewers',tools]]) {
+    if (!items.length) continue;
+    const group = document.createElement('optgroup');
+    group.label = label;
+    for (const i of items) {
+      const option = new Option(i.label + (i.available || i.tool ? '' : ' (build required)'),i.id);
+      option.title = i.description;
+      group.append(option);
+    }
+    picker.append(group);
+  }
+  chooseImage(true);
+}
+$('firmwareOpen').onclick = () => {
+  updateFirmwareDialog();
+  $('imageName').textContent = selectedFirmware().label;
+  $('firmwareStatus').textContent = 'Flashing replaces the current application and checks the factory backup first.';
+  $('firmwareDialog').showModal();
+};
+$('firmwareImage').onchange = () => chooseImage();
+$('board').onchange = () => chooseImage(true);
+$('firmwareClose').onclick = () => $('firmwareDialog').close();
+$('firmwareDialog').addEventListener('cancel', event => {
+  if (firmwareBusy) event.preventDefault();
+});
+async function firmwareAction(backup) {
+  const image = selectedFirmware();
+  const serial = $('board').value;
+  if (!backup) imageMemory(null);
+  stopPreview();
+  firmwareBusy = true;
+  closeKitCamera();
+  $('firmwareClose').disabled = $('firmwareImage').disabled = true;
+  updateFirmwareDialog();
+  $('firmwareStatus').textContent = backup
+    ? 'Saving or checking the factory backup. Keep the kit connected.'
+    : 'Checking backup, programming and verifying. Keep the kit connected.';
+  try {
+    const response = await fetch(backup ? '/api/backup' : '/api/flash', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-E84-Token': localToken},
+      body: JSON.stringify(backup ? {serial} : {image: image.id, serial})
+    });
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error);
+    if (backup) {
+      $('firmwareStatus').textContent = 'Factory backup verified. Choose an image to flash.';
+      return;
+    }
+    imageMemory(image.id);
+    $('mode').value = result.profile;
+    $('mode').dispatchEvent(new Event('change'));
+    $('firmwareStatus').textContent = result.profile === 'camera'
+      ? 'Verified and rebooted. Close this window and open the camera viewer.'
+      : 'Verified and rebooted. Close this window and click Connect.';
+  } catch (error) {
+    $('firmwareStatus').textContent = error.message;
+  } finally {
+    firmwareBusy = false;
+    syncPanelControls();
+    $('firmwareClose').disabled = $('firmwareImage').disabled = false;
+    updateFirmwareDialog();
+  }
+}
+$('firmwareBackup').onclick = () => firmwareAction(true);
+$('firmwareFlash').onclick = () => firmwareAction(false);
 
 // Wait for the first JSON line matching pred (optionally sending something first). Resolves null on timeout.
 function expect(pred, ms, action) {
@@ -442,7 +607,13 @@ async function connect() {
     if (mode === 'shell') {
       await send('\0'.repeat(32));
       await sleep(150);
-      if (!await ping(1000)) throw Error('No e84-shell reply. Verify the firmware or select its demo profile.');
+      const replied = await ping(1000);
+      if ($('mode').value !== 'shell') {
+        $('connect').textContent = 'Disconnect';
+        $('dot').classList.add('on');
+        return;
+      }
+      if (!replied) throw Error('No e84-shell reply. Verify the firmware or choose the matching firmware view.');
       await send('echo 0'); await send('stream off'); await send('info');
       if (Number($('baud').value) !== 115200) { await setLink(Number($('baud').value)); await send('echo 0'); }
       await startStreams();
@@ -477,6 +648,8 @@ async function disconnect({linkLost = false} = {}) {
   switching = false;
   port = null; $('dot').classList.remove('on'); $('connect').textContent = 'Connect';
   $('board').disabled = false;
+  $('fw').textContent = linkLost ? 'Link lost' : '';
+  $('lps').textContent = '';
   radarLive = false; profile = null;
   finishRecording();
   syncPanelControls();
@@ -525,6 +698,19 @@ async function readLoop() {
 
 function handleLine(line) {
   if (!line) return;
+  // Only route on distinctive startup text. Never guess from a silent port.
+  if (port && ['shell','gesture','ml'].includes($('mode').value)) {
+    const id = /DEEPCRAFT Radar Model Example/.test(line) ? 'gesture' :
+      /PROFILE_INFO, MTB ML model profile/.test(line) ? 'ml' : null;
+    if (id && firmwareImages.some(i => i.id === id)) {
+      if ($('firmwareImage').value !== id) {
+        $('firmwareImage').value = id;
+        chooseImage();
+      }
+      if (imageMemory() !== id) imageMemory(id);
+      $('fw').textContent = 'Detected via serial';
+    }
+  }
   if ($('mode').value !== 'shell') { handleDemoLine(line); return; }
   const j = line.indexOf('{');             // junk (glitch bytes around a speed change) may precede the JSON
   if (j < 0) { log(line); return; }
@@ -546,6 +732,7 @@ function handleLine(line) {
     if (addRadarProfile(d)) { profile = d; capturePacket(d, 'radar_profile'); }
     return;
   }
+  if (d.fw === 'e84-shell' && d.board === 'KIT_PSE84_AI' && $('mode').value === 'shell') imageMemory('sensors');
   if (d.fw) $('fw').textContent = `${d.fw} ${d.ver ?? ''} · ${d.board ?? 'Connected board'}`;
   log(line);
 }
@@ -554,12 +741,21 @@ function handleLine(line) {
 $('connect').onclick = async () => {
   if (previewing || replaying) stopPreview();
   $('connect').disabled = true;
-  $('mode').disabled = true;
+  syncPanelControls();
   try { await (port ? disconnect() : connect()); }
   finally { $('connect').disabled = false; syncPanelControls(); }
 };
-$('refresh').onclick = refreshPorts;
-refreshPorts();
+window.addEventListener('load', async () => {
+  $('refresh').onclick = async () => {
+    const old = $('board').value;
+    await refreshPorts();
+    if (old !== $('board').value) chooseImage(true);
+  };
+  $('connect').disabled = true;
+  syncPanelControls();
+  try { await refreshPorts(); await loadImages(); }
+  finally { $('connect').disabled = false; syncPanelControls(); }
+});
 $('rate').onchange = () => { if (port && streamEnabled) startStreams().catch(e => log(e.message)); };
 $('baud').onchange = async () => {
   if (!port || switching || panelBusy) return;

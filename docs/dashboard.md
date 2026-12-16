@@ -2,6 +2,64 @@
 
 The dashboard runs on your computer and talks to the kit through KitProg3 (J1). You can try its preview before connecting a board. Run [Hello World](first-hour.md) for the full toolchain setup if you need to build or flash firmware.
 
+## Which firmware should I flash?
+
+**Already running Workbench?** Choose **Board → Connect**. Check the reported version and sample rate. Use **Demo data** for a simulated session. **End demo** clears it. **Setup** opens instructions without leaving your tab.
+
+**Changing firmware?** Disconnect first. Choose **Firmware**, read its description, then click **Flash**. Check the image name and probe serial before clicking **Flash selected board**. Selecting a view alone never programs the kit. Computer media and raw UART are under **Other viewers** and have no Flash action.
+
+The browser remembers the last verified image per probe on this localhost address. This is a hint, not a flash readback. Workbench reports its version on Connect. The dashboard can also recognize the DEEPCRAFT radar banner and ML profiler timing lines while listening in a compatible serial view. After external programming, select the matching image yourself, especially for the binary camera protocol. Silent devices cannot identify themselves.
+
+The launcher checks the selected probe's local factory backup before it invokes ModusToolbox Programming Tools. After programming and verification, the page selects the matching profile. Close the firmware window and click **Connect**. Select **Workbench sensors** in the firmware picker to return to the sensor image.
+
+For a factory kit, start the Windows dashboard launcher with ModusToolbox Programming Tools installed, connect **J1**, and select the kit. Select **Workbench sensors → Flash**, then click **Save or verify factory backup** before flashing. The button saves the factory image for a new kit and verifies its checksums. If a backup already exists for the selected serial, the button verifies it. Then click **Flash selected board**. If the image is marked **build required**, the local firmware must be built before the webpage can program it. Keep the kit connected until each operation finishes.
+
+If an image says **build required**, build its reference application using the instructions below, then reload the dashboard to refresh the list.
+
+### Kit camera and Face ID
+
+1. On a fresh Windows checkout with ModusToolbox set up, run these commands once from the workshop folder:
+
+   ```powershell
+   .\.venv\Scripts\python.exe tools/e84.py new mtb-example-psoc-edge-ml-face-id 23-usb-face-id
+   .\.venv\Scripts\python.exe tools/e84.py build 23-usb-face-id
+   ```
+
+2. Connect the supplied USB camera to **J2** on the kit. Keep **J1** connected to the computer for programming and serial video.
+3. Disconnect the dashboard serial session, then use **Firmware → USB camera and Face ID → Flash → Flash selected board**.
+4. Close the dialog and click **Open camera viewer** in the Workbench. In a Chromium browser with Web Serial, click **Connect Device**, select the same COM port, then click **Start Streaming**. The viewer opens the port at 2,000,000 baud and shows video plus the model's face-detection metadata. If the port is busy, close other terminals and disconnect the dashboard.
+5. To switch labs, stop streaming and disconnect in the camera viewer first. Return to the dashboard's **Firmware** picker.
+
+**Computer USB media** is for media devices the computer can see. The kit-hosted camera uses the **Kit camera and Face ID** profile above. [Infineon's camera and inference guide](https://github.com/Infineon/mtb-example-psoc-edge-ml-face-id/blob/master/docs/web_streaming.md)
+
+### ML Profiler quick run
+
+Flash **ML profiler** in the Firmware picker, close the dialog, and click **Connect** at 115200 baud. Press the board's **SW2 reset button** with the dashboard connected so it can capture the boot output. The CPU and NPU rows should fill in, followed by the regression result. Face ID runs a different model from this regression and uses the camera viewer.
+
+### What runs together
+
+| Image | Features available in that session |
+|---|---|
+| Workbench sensors | Motion, climate, pressure, compass, microphone levels, radar range and presence, GPIO, I²C inspection, and serial capture/replay. Version 0.6.2-dev also runs Wi-Fi scans and BLE Find Me without reflashing. |
+| Kit camera and Face ID | J2 USB host camera, JPEG video, and on-device face inference from the same image. The vendor viewer owns J1 at 2 Mbaud. |
+| Radar gestures / ML Profiler | Vendor gesture classification and CPU/NPU timing labs. Each is a reference workload with its own serial output. |
+
+The camera viewer and sensor shell both use the KitProg3 SCB2 UART with different framing and baud rates. The radar gesture example and Workbench ranging both initialize the same radar SPI controller and program different acquisition profiles. A shared firmware would need a serial mode handoff for camera and an acquisition handoff for radar. The standalone ML Profiler is still pending integration.
+
+If the dashboard already shows live sensor readings, keep the image on the board. Connect the computer to **J1 (KitProg3)**, run **`tools/dashboard.cmd`** on Windows or **`sh tools/dashboard.sh`** on macOS/Linux, open the printed address, and choose **Sensor shell** and your kit's COM port. The browser dashboard stays on the computer. The kit runs the matching firmware.
+
+For a kit with an unknown image, disconnect the dashboard and use `e84 kits` to identify its full probe serial. Use `e84 cmd info -k <serial>` at the terminal to check whether the sensor shell responds. Back up the kit before changing its image. On Windows, from the workshop folder, the local baseline can be installed with:
+
+```powershell
+.\.venv\Scripts\python.exe tools/e84.py kits
+.\.venv\Scripts\python.exe tools/e84.py build e84-shell
+.\.venv\Scripts\python.exe tools/e84.py flash e84-shell -k YOUR_FULL_PROBE_SERIAL
+.\.venv\Scripts\python.exe tools/e84.py cmd info -k YOUR_FULL_PROBE_SERIAL
+```
+
+Replace `YOUR_FULL_PROBE_SERIAL` with the serial shown by `kits`. Build requires ModusToolbox and its dependencies from the [first lab](first-hour.md). Once `info` reports `e84-shell`, close the CLI session and connect in the dashboard at **115200**. Choose the relevant sensor tab. Click **Radar on** for live range and motion. Radar starts disabled after reboot.
+
+The existing combined sensor firmware covers radar, IMU, temperature and humidity, pressure, compass, microphone levels and board I/O. The instructions below also cover separately built reference applications. Their build and flash commands replace the running application. The integrated radio, camera and ML work requires firmware on the kit as well as dashboard support.
 ## Start the dashboard
 
 Install Python 3.11 or newer once, then run the launcher for your OS from the checkout root. The launcher creates the local environment and installs the requirements on first run. That install needs internet access unless the dependencies are already available locally.
@@ -24,31 +82,21 @@ The launcher opens your default browser. Add `--no-browser` and open [the local 
 
 1. Use **Demo data** to try the sensor tabs with simulated values. The connection indicator reads **Simulated** and the hardware controls stay disabled.
 2. For live readings, plug the kit into **J1**. Close any serial monitor holding its port. Run `.\.venv\Scripts\python.exe tools/e84.py kits` if you need the COM port or full probe serial.
-3. Select the profile for the firmware already on the board. Select the COM port and click **Connect** at **115200** baud. For stock apps that emit output on boot, press SW2 after connecting.
+3. Match **Firmware** to the application on the board. Select the COM port and click **Connect** at **115200** baud. For stock apps that emit output on boot, press SW2 after connecting.
 4. Click **Disconnect** before switching apps or opening a serial terminal. Stop the foreground Python server with Ctrl+C when finished.
 
 If no port appears, check the J1 cable and click **Refresh**. If 8484 is taken, add `--port 8485` and open the printed address. After updating the checkout, stop any older Python dashboard process, rerun the launch command, and refresh the browser so it loads the new chart files. Apache ECharts is included in the checkout and runs offline. The loopback server talks to KitProg3 with pyserial. The **Browser serial picker** is an alternative on compatible browsers. The BLE controls also require an enabled Bluetooth adapter and browser support for Web Bluetooth.
 
 ## Sensor dashboard firmware
 
-The lab-provisioned sensor image is `e84-shell 0.6.0`. Older e84-shell images with the same sensor commands work too. The new image adds `workbench` for acquisition status. The lab source lives at `workspace/e84-dashboard`, separate from the baseline `workspace/e84-shell`. The public checkout includes the browser and host tools. To use the full sensor profile, start with a lab-provisioned kit or obtain the lab firmware separately. The stock apps below are available directly through Infineon's Project Creator.
+Use the flash recipe under **Which firmware should I flash?** for the baseline sensor shell. Verify the kit's factory backup with `e84 restore -k YOUR_FULL_PROBE_SERIAL --check-only` before flashing. Follow the [backup guidance](debug-and-recover.md) if it is missing.
 
-With the lab source available locally, use the full probe serial from `kits` and verify that it has a factory backup before programming.
+The local Workbench image `firmware/e84-workbench-0.6.2-dev.hex` combines Wi-Fi, BLE, sensors and radar. Build `workspace/e84-dashboard` to reproduce it in this workshop. Select **Workbench sensors** in the Firmware picker, then connect with the **Sensor dashboard** profile. Use **Overview → Wi-Fi → Scan Wi-Fi**. In **BLE Find Me**, click **Start kit Bluetooth**, then **Connect Bluetooth** and choose **Find Me Target**. The BLE alerts appear in the dashboard and leave the LEDs available for manual control. COM9 received an Immediate Alert write while a Wi-Fi scan and radar acquisition were active.
 
-```powershell
-$kit = 'FULL_PROBE_SERIAL'
-.\.venv\Scripts\python.exe tools/e84.py restore -k $kit --check-only
-.\.venv\Scripts\python.exe tools/e84.py build e84-dashboard
-.\.venv\Scripts\python.exe tools/e84.py flash e84-dashboard -k $kit
-.\.venv\Scripts\python.exe tools/e84.py cmd workbench -k $kit
-.\.venv\Scripts\python.exe tools/e84.py dashboard
-```
-
-If the backup is missing, follow the [backup guidance](debug-and-recover.md) before flashing. A fresh boot of the sensor image reports protocol `1`, zero stream period, and radar disabled.
 
 | Try this | What the dashboard shows or changes |
 |---|---|
-| **Overview** | Six current readings, recent acceleration, the latest radar motion profile, and stream health. A held status means that group is no longer receiving samples. |
+| **Overview** | Six current readings, recent acceleration, the latest radar motion profile, and stream health. **Check sensor readings** requests a fresh sample and reports which sensor groups replied. Enable radar in its tab before checking radar. The check verifies data availability, not calibration or accuracy. |
 | **Motion** | BMI270 roll and pitch gauges accompany all three acceleration and angular-rate traces. Hold the kit steady for gravity-based tilt. The gyroscope reports °/s. |
 | **Temperature & RH** | SHT40 air temperature, relative humidity and the age of the cached reading, each with a current value and its own plot. |
 | **Pressure** | DPS368 pressure and sensor temperature, plus the estimated altitude. Altitude uses standard sea-level pressure and can differ from your actual elevation. |

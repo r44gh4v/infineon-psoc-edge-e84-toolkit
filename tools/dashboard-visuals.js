@@ -492,6 +492,7 @@ $("preview").onclick = () => {
   if (previewing || replaying) return stopPreview();
   if (port || $("connect").disabled) return;
   resetPanelSession();
+  $("connectionError").hidden = true;
   previewing = true;
   document.body.dataset.source = "demo";
   $("preview").textContent = "End demo";
@@ -533,7 +534,11 @@ $("copyPacket").onclick = async () => {
   catch { $("copyStatus").textContent = "Select the JSON text below to copy it."; }
 };
 for (const id of ["historyWindow","radarLayer","radarZoom","radarView"]) $(id).onchange = requestRender;
-$("setupLink").onclick = () => { $("setup").open = true; };
+$("setupLink").onclick = () => $("setup").showModal();
+if (location.hash === "#setup") $("setup").showModal();
+$("setup").onclose = () => {
+  if (location.hash === "#setup") history.replaceState(null,"",location.pathname + location.search);
+};
 addEventListener("resize",requestRender);
 
 selectView("overview");

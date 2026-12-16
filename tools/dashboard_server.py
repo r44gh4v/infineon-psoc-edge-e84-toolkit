@@ -1,6 +1,8 @@
 """Loopback HTTP transport for the E84 dashboard."""
 import json
 import secrets
+import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,6 +12,45 @@ from urllib.parse import urlsplit
 import serial
 
 PAGE = Path(__file__).with_name("dashboard.html")
+ROOT = PAGE.parent.parent
+IMAGES = {
+    "sensors": ("Workbench sensors", "shell", ("firmware/e84-workbench-0.6.2-dev.hex", "firmware/e84-workbench-0.6.1-dev.hex", "logs/dashboard-before-unified.hex", "workspace/e84-shell/build/app_combined.hex"), "Motion, climate, pressure, compass, microphones, radar range and board I/O. Current Workbench firmware also supports Wi-Fi scans and Bluetooth Find Me."),
+    "gesture": ("Radar gestures", "gesture", ("workspace/10-radar-example/build/app_combined.hex",), "Display the radar gesture model output."),
+    "ml": ("ML profiler", "ml", ("workspace/22-ml-profiler/build/app_combined.hex",), "Compare CPU and NPU inference timings."),
+    "camera": ("USB camera and Face ID", "camera", ("workspace/23-usb-face-id/build/app_combined.hex",), "Camera plugs into J2. Use Infineon's Face ID viewer after releasing the dashboard port."),
+}
+RADIO_FALLBACKS = {
+    "wifi": ("Wi-Fi scan", "wifi", ("workspace/20-wifi-scan/build/app_combined.hex",), "Scan nearby access points."),
+    "ble": ("Bluetooth Find Me", "ble", ("workspace/21-ble-findme/build/app_combined.hex",), "Advertise an Immediate Alert Bluetooth service."),
+}
+
+
+def firmware_images():
+    if (ROOT / "firmware/e84-workbench-0.6.2-dev.hex").is_file():
+        return IMAGES
+    return {**IMAGES, **RADIO_FALLBACKS}
+CAMERA_VIEWER = ROOT / "workspace/23-usb-face-id/proj_cm55/web_streaming"
+CAMERA_ASSETS = {
+    "/camera/face_id_web_streaming.html": "text/html; charset=utf-8",
+    "/camera/facial-recognition-icon.eps.png": "image/png",
+}
+
+
+def image_path(paths):
+    return next((ROOT / path for path in paths if (ROOT / path).is_file()), None)
+
+
+def run_programmer(command, label, timeout=240):
+    cli = [sys.executable, str(PAGE.with_name("e84.py"))]
+    result = subprocess.run(cli + command, cwd=ROOT, capture_output=True, text=True,
+                            errors="replace", timeout=timeout)
+    if result.returncode:
+        details = (result.stdout + result.stderr).strip()[-2200:]
+        raise ValueError(f"{label} failed.\n{details}")
+
+
+def verify_backup(serial_number):
+    run_programmer(["restore", "-k", serial_number, "--check-only"], "Backup check")
 ASSETS = {
     "/dashboard.css": "text/css; charset=utf-8",
     "/dashboard-data.js": "text/javascript; charset=utf-8",
@@ -26,6 +67,7 @@ def run_dashboard(port, find_kits, open_browser):
     sessions = {}
     lock = threading.Lock()
     stopped = threading.Event()
+    programming = threading.Lock()
 
     def expire():
         while not stopped.wait(1):
@@ -58,8 +100,20 @@ def run_dashboard(port, find_kits, open_browser):
                 self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             elif path in ASSETS:
                 self.reply(200, (PAGE.parent / path.lstrip("/")).read_bytes(), ASSETS[path])
+            elif path in CAMERA_ASSETS:
+                asset = CAMERA_VIEWER / path.rsplit("/", 1)[1]
+                if asset.is_file():
+                    self.reply(200, asset.read_bytes(), CAMERA_ASSETS[path])
+                else:
+                    self.reply(404, {"error": "Create the Face ID app as 23-usb-face-id first."})
             elif path == "/api/kits":
                 self.reply(200, {"kits": find_kits(), "token": token})
+            elif path == "/api/firmware":
+                self.reply(200, {"images": [
+                    {"id": key, "label": label, "profile": profile, "available": image_path(paths) is not None,
+                     "description": description}
+                    for key, (label, profile, paths, description) in firmware_images().items()
+                ]})
             else:
                 self.reply(404, {"error": "Unknown route."})
 
@@ -76,7 +130,7 @@ def run_dashboard(port, find_kits, open_browser):
                 if not isinstance(request, dict):
                     raise ValueError("Expected a JSON object.")
                 result = self.request_api(request)
-            except (ValueError, TypeError, KeyError, serial.SerialException) as exc:
+            except (ValueError, TypeError, KeyError, OSError, subprocess.TimeoutExpired) as exc:
                 self.reply(400, {"error": str(exc)})
                 return
             if isinstance(result, bytes):
@@ -85,8 +139,38 @@ def run_dashboard(port, find_kits, open_browser):
                 self.reply(200, result)
 
         def request_api(self, request):
+            if self.path in ("/api/flash", "/api/backup"):
+                flash = self.path == "/api/flash"
+                with lock:
+                    kit = next((k for k in find_kits() if k["serial"] == request["serial"]), None)
+                    if not kit:
+                        raise ValueError("Select a connected kit by its full serial.")
+                    if any(dev.port == kit["port"] for dev, _ in sessions.values()):
+                        raise ValueError("Disconnect the kit from the dashboard before programming or backup.")
+                    if flash:
+                        _, profile, paths, _ = firmware_images().get(request["image"], (None, None, (), None))
+                        image = image_path(paths)
+                        if image is None:
+                            raise ValueError("This firmware has not been built in the workshop.")
+                    if not programming.acquire(blocking=False):
+                        raise ValueError("A firmware flash is already running.")
+                try:
+                    serial_number = kit["serial"]
+                    if not flash:
+                        backup_dir = ROOT / "backups" / f"oob-{serial_number}"
+                        if not backup_dir.exists():
+                            run_programmer(["backup", "-k", serial_number], "Factory backup", timeout=600)
+                        verify_backup(serial_number)
+                        return {"verified": True}
+                    verify_backup(serial_number)
+                    run_programmer(["flash", str(image), "-k", serial_number], "Programming and verification")
+                    return {"profile": profile}
+                finally:
+                    programming.release()
             with lock:
                 if self.path == "/api/open":
+                    if programming.locked():
+                        raise ValueError("Wait for programming to finish before connecting.")
                     kit = next((k for k in find_kits() if k["port"] == request["port"]
                                 and k["serial"] == request["serial"]), None)
                     baud = request["baud"]

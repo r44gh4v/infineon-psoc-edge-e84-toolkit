@@ -21,6 +21,11 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; color: var(--fg); background: var(--bg); font: 14px/1.5 "Segoe UI", Arial, sans-serif; }
+#firmwareDialog { width: min(440px, calc(100% - 64px)); padding: 18px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+#firmwareDialog::backdrop { background: rgb(0 0 0 / 70%); }
+#firmwareTitle { margin: 0 0 8px; font-size: 1.5rem; line-height: 1.25; }
+#firmwareStatus { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow: auto; }
+#kitCameraViewer { width: 100%; height: 75vh; margin-top: 12px; border: 1px solid var(--line); border-radius: 6px; }
 button, select, input { min-height: 32px; padding: 5px 9px; color: var(--fg); background: var(--inset); border: 1px solid var(--line); border-radius: 6px; font: inherit; }
 button, select, summary { cursor: pointer; }
 button:hover:not(:disabled), select:hover:not(:disabled), .button-link:hover { border-color: var(--muted); }
@@ -31,7 +36,7 @@ button.primary { background: var(--action); color: #161616; border-color: var(--
 button.primary:disabled { color: var(--muted); background: #2c2c2c; border-color: var(--line); opacity: 1; }
 button.on { color: var(--green); border-color: var(--green); }
 h1, h2, h3, p { margin: 0; }
-h3 { font-size: 16px; line-height: 1.35; font-weight: 650; }
+h3 { font-size: 1.125rem; line-height: 1.3; font-weight: 650; }
 input[type=number] { width: 78px; }
 input[type=file] { max-width: 100%; }
 .skip-link { position: absolute; top: 5px; left: 5px; padding: 8px 12px; z-index: 2; background: var(--panel); transform: translateY(-160%); }
@@ -39,7 +44,7 @@ input[type=file] { max-width: 100%; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .connection-bar { background: var(--header); border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 7px clamp(12px, 2vw, 28px); }
-.identity h1 { font-size: 15px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.identity h1 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .connection-controls { flex: 1 1 650px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
 .connection-controls label { color: var(--muted); display: flex; align-items: center; gap: 4px; font-size: 12px; }
 .connection-controls select, .connection-controls button { font-size: 13px; }
@@ -153,3 +158,23 @@ details summary { cursor: pointer; font-weight: 650; }
   .overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .page-head { align-items: flex-start; }
 }
+
+#setup { width:min(570px,92vw); padding:20px; background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:10px; }
+#setup::backdrop { background:rgb(0 0 0 / 70%); }
+#setup form { float:right; }
+#setup li { margin-block:10px; }
+#setupLink { margin-left:auto; }
+#firmwareHint { color:var(--muted); font-size:12px; max-width:55%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.page-head { flex-wrap:wrap; }
+.page-head > div { flex:1; }
+.connection-controls { min-width:0; }
+.connection-controls label { max-width:100%; }
+.connection-controls select { min-width:0; }
+body[data-source="demo"] #preview, body[data-source="capture"] #preview { color:var(--amber); border-color:currentColor; }
+.connection-state:has(.on) { color:var(--green); }
+@media(max-width:680px) {
+  #firmwareHint { max-width:100%; }
+  .connection-state { order:0; margin-left:0; }
+  .connection-controls { gap:5px; }
+}
+.workbench { grid-template-columns:minmax(0,1fr); }
