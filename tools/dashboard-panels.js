@@ -13,6 +13,9 @@ let gestureCount = 0;
 let bleDevice = null;
 let alertLevel = null;
 let integratedBle = false;
+let integratedWifi = false;
+let boardIdentified = false;
+let wifiScanning = false;
 const alertService = 0x1802;
 const alertCharacteristic = 0x2a06;
 
@@ -28,6 +31,15 @@ function syncPanelControls() {
   $("bleStart").hidden = mode !== "shell" || !integratedBle;
   const unavailable = awaitingFirmware || !port || panelBusy || switching || $("connect").disabled;
   document.querySelectorAll("[data-shell-action]").forEach(el => { el.disabled = unavailable; });
+  const wifiBlock = !port ? "Connect the board over J1 to enable Wi-Fi scanning."
+    : awaitingFirmware || !boardIdentified ? "Waiting for Workbench to report its firmware."
+    : !integratedWifi ? "Wi-Fi scanning requires Workbench 0.6.1-dev or 0.6.2-dev."
+    : wifiScanning ? "Scan in progress. The results appear below."
+    : unavailable ? "The board is busy. Scanning will be available when the current action finishes."
+    : "";
+  $("shellWifiScan").disabled = Boolean(wifiBlock);
+  $("shellWifiHelp").textContent = wifiBlock;
+  $("shellWifiHelp").hidden = !wifiBlock;
   $("send").disabled = $("cmd").disabled = unavailable || (mode !== "shell" && mode !== "console");
   $("streamToggle").textContent = streamEnabled ? "Pause" : "Resume";
   $("preview").disabled = Boolean(port) || $("connect").disabled;
@@ -44,7 +56,10 @@ function resetPanelSession() {
   streamEnabled = true;
   integratedBle = false;
   $("sensorCheckStatus").textContent = "";
-  $("shellWifi").hidden = true;
+  integratedWifi = false;
+  boardIdentified = false;
+  $("shellWifiStatus").textContent = "";
+  $("shellWifiRows").replaceChildren();
   startedRadarHere = false;
   scanNumber = 0;
   wifiResults.clear();
@@ -121,7 +136,8 @@ function handlePanelPacket(d) {
   }
   if (d.fw) {
     integratedBle = d.ver === "0.6.2-dev";
-    $("shellWifi").hidden = !(d.ver === "0.6.1-dev" || integratedBle);
+    integratedWifi = d.ver === "0.6.1-dev" || integratedBle;
+    boardIdentified = true;
     syncPanelControls();
     $("boardDetails").textContent = [d.board, d.core, "uptime " + Math.round(d.uptime_ms / 1000) + " s",
       "UART frame errors " + (d.rx_frame_err ?? "–"), "mic overruns " + (d.mic_overflows ?? "–")].join(" · ");
@@ -411,6 +427,8 @@ panelAction("shellWifiScan", async () => {
   const rows = $("shellWifiRows");
   const status = $("shellWifiStatus");
   rows.replaceChildren();
+  wifiScanning = true;
+  syncPanelControls();
   status.textContent = "Scanning…";
   try {
     await requestPanel("wifi scan", d => d.cmd === "wifi scan");
@@ -425,7 +443,7 @@ panelAction("shellWifiScan", async () => {
         }
       } else if (!data.busy && !data.queued) {
         if (data.result) throw Error("Radio returned " + data.result);
-        status.textContent = rows.rows.length + " results" + (data.dropped ? " · " + data.dropped + " dropped" : "");
+        status.textContent = rows.rows.length + (rows.rows.length === 1 ? " access point" : " access points") + (data.dropped ? " · " + data.dropped + " dropped" : "");
         return;
       } else if (!data.queued) {
         await new Promise(resolve => setTimeout(resolve, 250));
@@ -435,6 +453,8 @@ panelAction("shellWifiScan", async () => {
   } catch (error) {
     status.textContent = error.message;
     throw error;
+  } finally {
+    wifiScanning = false;
   }
 });
 panelAction("bleStart", async () => {

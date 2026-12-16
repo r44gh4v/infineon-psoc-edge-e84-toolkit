@@ -81,8 +81,9 @@
     <div id="overviewRadar" class="chart-stage overview-chart" role="img" aria-label="Latest radar motion amplitude by distance"></div>
   </article>
  </div>
- <article class="card" id="shellWifi" hidden>
-  <header class="card-header"><div><h3>Wi-Fi</h3><p>Scan for nearby access points using the kit.</p></div><button id="shellWifiScan" data-shell-action type="button">Scan Wi-Fi</button></header>
+ <article class="card" id="shellWifi">
+  <header class="card-header"><div><h3>Wi-Fi</h3><p>The kit lists nearby access points without joining a network. Signal readings closer to 0 dBm are stronger.</p></div><button id="shellWifiScan" aria-describedby="shellWifiHelp" data-shell-action type="button" disabled>Scan Wi-Fi</button></header>
+  <p class="hint" id="shellWifiHelp">Select COM9 and click Connect to enable scanning.</p>
   <p id="shellWifiStatus" role="status"></p>
   <div class="table-scroll"><table><thead><tr><th scope="col">Network</th><th scope="col">BSSID</th><th scope="col">RSSI (dBm)</th><th scope="col">Channel</th></tr></thead><tbody id="shellWifiRows"></tbody></table></div>
  </article>
@@ -215,7 +216,8 @@
   </section>
   <section class="card wide" id="bleWorkbench" data-profile="ble" hidden>
     <h2>BLE Find Me</h2>
-    <p>Use a Bluetooth-capable browser and select the kit’s Find Me Target. Workbench can keep the sensor stream and Wi-Fi scans active during a BLE connection.</p>
+    <p>Find Me is a Bluetooth Low Energy demo. Your browser sends a short-range alert to the kit, and the dashboard shows which alert the kit acknowledged. It uses the Immediate Alert Service. There is no location map or GPS tracking.</p>
+    <p>With Workbench connected, click <strong>Start kit Bluetooth</strong>, then <strong>Connect Bluetooth</strong> and choose <strong>Find Me Target</strong>. Try <strong>Mild alert</strong>, then <strong>Clear alert</strong>. If your browser cannot open the Bluetooth picker, use a Bluetooth LE app on a phone.</p>
     <p id="bleUartStatus" role="status">Waiting for demo output. Press SW2 to replay startup messages.</p>
     <div class="btns">
       <button id="bleStart" data-shell-action hidden>Start kit Bluetooth</button>
