@@ -4,15 +4,23 @@ The dashboard runs on your computer and talks to the kit through KitProg3 (J1). 
 
 ## Start the dashboard
 
-From the checkout root, use Python 3.11 or newer. On Windows, run the first two commands once. If [Hello World](first-hour.md) already created the virtual environment, go straight to the launch command.
+Install Python 3.11 or newer once, then run the launcher for your OS from the checkout root. The launcher creates the local environment and installs the requirements on first run. That install needs internet access unless the dependencies are already available locally.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r tools/requirements.txt
-.\.venv\Scripts\python.exe tools/e84.py dashboard --no-browser
+**Windows (Command Prompt or PowerShell)**
+
+```bat
+.\tools\dashboard.cmd
 ```
 
-Open [the local dashboard](http://127.0.0.1:8484/dashboard.html) in Helium, Chrome, Edge, or your preferred browser. Omit `--no-browser` if you want Python to open the system's default browser. With the requirements installed in your active interpreter, `python tools/e84.py dashboard` works directly. On macOS or Linux the equivalent virtual environment interpreter is `./.venv/bin/python`. The build and flashing recipes in this workshop are tested on Windows.
+You can also double-click **dashboard.cmd** in the **tools** folder.
+
+**macOS and Linux (Terminal)**
+
+```sh
+sh tools/dashboard.sh
+```
+
+The launcher opens your default browser. Add `--no-browser` and open [the local dashboard](http://127.0.0.1:8484/dashboard.html) in a browser of your choice. If your Linux distribution reports that `venv` is unavailable, install its Python venv package, such as `python3-venv` on Debian or Ubuntu. The build and flashing recipes below are tested on Windows.
 
 1. Use **Demo data** to try the sensor tabs with simulated values. The connection indicator reads **Simulated** and the hardware controls stay disabled.
 2. For live readings, plug the kit into **J1**. Close any serial monitor holding its port. Run `.\.venv\Scripts\python.exe tools/e84.py kits` if you need the COM port or full probe serial.

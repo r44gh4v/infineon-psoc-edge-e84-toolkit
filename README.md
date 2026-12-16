@@ -29,7 +29,7 @@ Example request: “Use the E84 skill to identify my kit, walk me through the fi
 ## What's in the checkout
 
 - `docs/` contains the walkthrough, feature labs, and evidence.
-- `tools/` contains the Windows launcher, host setup, serial tooling and local dashboard.
+- `tools/` contains dashboard launchers for Windows, macOS, and Linux, plus host setup and serial tools.
 - `backups/` contains the scripts to make and verify a per-kit recovery image.
 - `workspace/` is populated by Infineon's Project Creator. `logs/` and `firmware/` are local output and download locations. Git carries the directory notes.
 

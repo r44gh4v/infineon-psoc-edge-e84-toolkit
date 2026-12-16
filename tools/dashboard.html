@@ -258,8 +258,8 @@
    <details class="card wide setup-area" id="setup">
     <summary>Setup and troubleshooting</summary>
     <ol>
-      <li>From the workshop root, run <code>python -m venv .venv</code> and <code>.\.venv\Scripts\python.exe -m pip install -r tools/requirements.txt</code> once.</li>
-      <li>Plug USB into KitProg3 (J1) and close other serial clients. Run <code>.\.venv\Scripts\python.exe tools/e84.py dashboard --no-browser</code>. Open the local URL it prints in your browser.</li>
+      <li>Install Python 3.11 or newer. From the workshop root, run <code>.\tools\dashboard.cmd</code> on Windows or <code>sh tools/dashboard.sh</code> on macOS or Linux.</li>
+      <li>For live data, plug USB into KitProg3 (J1) and close other serial clients. The launcher opens the dashboard in your default browser.</li>
       <li>Choose the profile for your firmware and select its port. Start at 115200 baud. Use Demo data to try the sensor tabs without a board.</li>
       <li>Use Disconnect before flashing another app. If the app prints only at startup, press the board's reset button after connecting.</li>
     </ol>

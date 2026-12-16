@@ -21,7 +21,7 @@ Open PowerShell at the repo root. Run the host setup in [the first lab](../docs/
 
 ## Dashboard
 
-Run `.\.venv\Scripts\python.exe tools/e84.py dashboard`. The server listens only on loopback. Use `--no-browser` to start it without opening a tab. Select your kit and the profile that matches its current firmware. The [dashboard guide](../docs/dashboard.md) covers the profiles, flash commands, controls and separate accessory labs.
+Run `.\tools\dashboard.cmd` on Windows or `sh tools/dashboard.sh` on macOS and Linux. The server listens only on loopback. Use `--no-browser` to start it without opening a tab. Select your kit and the profile that matches its current firmware. The [dashboard guide](../docs/dashboard.md) covers the profiles, flash commands, controls and separate accessory labs.
 
 ## Lab shell commands
 
