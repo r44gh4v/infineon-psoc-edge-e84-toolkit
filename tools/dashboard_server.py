@@ -30,6 +30,20 @@ def firmware_images():
         return IMAGES
     return {**IMAGES, **RADIO_FALLBACKS}
 CAMERA_VIEWER = ROOT / "workspace/23-usb-face-id/proj_cm55/web_streaming"
+# Older Face ID viewers use Modbus CRC even though their firmware sends CCITT.
+LEGACY_CAMERA_CRC = """crc ^= data[i];
+                for (let j = 0; j < 8; j++) {
+                    if (crc & 0x0001) {
+                        crc = (crc >> 1) ^ 0xA001;
+                    } else {
+                        crc >>= 1;
+                    }
+                }"""
+CAMERA_CCITT_CRC = """crc ^= data[i] << 8;
+                for (let j = 0; j < 8; j++) {
+                    crc = ((crc << 1) ^ ((crc & 0x8000) ? 0x1021 : 0)) & 0xFFFF;
+                }"""
+
 CAMERA_ASSETS = {
     "/camera/face_id_web_streaming.html": "text/html; charset=utf-8",
     "/camera/facial-recognition-icon.eps.png": "image/png",
@@ -103,7 +117,11 @@ def run_dashboard(port, find_kits, open_browser):
             elif path in CAMERA_ASSETS:
                 asset = CAMERA_VIEWER / path.rsplit("/", 1)[1]
                 if asset.is_file():
-                    self.reply(200, asset.read_bytes(), CAMERA_ASSETS[path])
+                    data = asset.read_bytes()
+                    if asset.suffix == ".html":
+                        html = data.decode("utf-8").replace("\r\n", "\n")
+                        data = html.replace(LEGACY_CAMERA_CRC, CAMERA_CCITT_CRC, 1).encode("utf-8")
+                    self.reply(200, data, CAMERA_ASSETS[path])
                 else:
                     self.reply(404, {"error": "Create the Face ID app as 23-usb-face-id first."})
             elif path == "/api/kits":

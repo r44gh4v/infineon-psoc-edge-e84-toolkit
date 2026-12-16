@@ -27,8 +27,10 @@ If an image says **build required**, build its reference application using the i
 
 2. Connect the supplied USB camera to **J2** on the kit. Keep **J1** connected to the computer for programming and serial video.
 3. Disconnect the dashboard serial session, then use **Firmware → USB camera and Face ID → Flash → Flash selected board**.
-4. Close the dialog and click **Open camera viewer** in the Workbench. In a Chromium browser with Web Serial, click **Connect Device**, select the same COM port, then click **Start Streaming**. The viewer opens the port at 2,000,000 baud and shows video plus the model's face-detection metadata. If the port is busy, close other terminals and disconnect the dashboard.
-5. To switch labs, stop streaming and disconnect in the camera viewer first. Return to the dashboard's **Firmware** picker.
+4. Close the dialog and click **Open camera viewer** in the Workbench. In a Chromium browser with Web Serial, click **Connect Device**, select the same COM port, then click **Start Stream**. The viewer opens the port at 2,000,000 baud and shows video plus the model's face-detection metadata. If the port is busy, close other terminals and disconnect the dashboard.
+5. To switch labs, click **Stop Stream** and **Disconnect** in the camera viewer first. Return to the dashboard's **Firmware** picker.
+
+The dashboard serves a compatibility fix for older Infineon camera viewers whose checksum differs from the kit firmware. Open the viewer through the dashboard so the fix is applied.
 
 **Computer USB media** is for media devices the computer can see. The kit-hosted camera uses the **Kit camera and Face ID** profile above. [Infineon's camera and inference guide](https://github.com/Infineon/mtb-example-psoc-edge-ml-face-id/blob/master/docs/web_streaming.md)
 
