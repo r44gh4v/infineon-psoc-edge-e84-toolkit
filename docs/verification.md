@@ -18,6 +18,7 @@ These are bench results for KIT_PSE84_AI on Windows, using the USB-camera varian
 
 | Check | Result | Scope |
 |---|---|---|
+| Workbench source assembly | The public build recipe assembled a new application from local Project Creator examples and downloaded, pinned Bosch sources. All three projects built. The combined image matched the previously verified Workbench 0.6.2-dev image byte for byte. | Windows with ModusToolbox 3.9. The test reused locally cached Infineon examples and libraries. |
 | Browser programming | The dashboard programmed and verified all four local images on COM9. Workbench 0.6.2-dev was restored and streamed at 10 samples/s. | One kit with a verified factory backup and local firmware builds. |
 | Integrated Workbench radios | Two dashboard scans returned five and four access points. Find Me advertising and a BLE Immediate Alert write were observed on the same Workbench build. | Wi-Fi association and IP traffic remain separate tests. |
 | Firmware routing | Workbench reported its version. Radar and ML switched views after distinctive UART output. The dashboard reused the verified flash record for the camera. | An externally flashed camera image can require manual selection. |

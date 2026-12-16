@@ -33,4 +33,4 @@ Example request: “Use the E84 skill to identify my kit, walk me through the fi
 - `backups/` contains the scripts to make and verify a per-kit recovery image.
 - `workspace/` is populated by Infineon's Project Creator. `logs/` and `firmware/` are local output and download locations. Git carries the directory notes.
 
-The first lab and feature examples fetch their vendor projects directly. For the sensor dashboard use a lab-provisioned kit. The browser also has profiles for Infineon's Wi-Fi Scan, BLE Find Me, radar gesture, and ML Profiler apps, plus an ordinary UART console. Factory dumps, vendor source trees and binaries, raw bench logs, and individual project plans stay outside the public repository.
+The first lab and feature examples fetch their vendor projects directly. Use the dashboard guide to build the integrated Workbench firmware locally on Windows. The browser also has profiles for Infineon's Wi-Fi Scan, BLE Find Me, radar gesture, and ML Profiler apps, plus an ordinary UART console. Factory dumps, vendor source trees and binaries, raw bench logs, and individual project plans stay outside the public repository.

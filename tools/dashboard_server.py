@@ -13,8 +13,10 @@ import serial
 
 PAGE = Path(__file__).with_name("dashboard.html")
 ROOT = PAGE.parent.parent
+BUILT_WORKBENCH = "workspace/e84-workbench/build/app_combined.hex"
+BENCH_WORKBENCH = "firmware/e84-workbench-0.6.2-dev.hex"
 IMAGES = {
-    "sensors": ("Workbench sensors", "shell", ("firmware/e84-workbench-0.6.2-dev.hex", "firmware/e84-workbench-0.6.1-dev.hex", "logs/dashboard-before-unified.hex", "workspace/e84-shell/build/app_combined.hex"), "Use Workbench to stream motion, temperature, humidity, pressure, compass and microphone levels, view radar presence and range, and control board I/O. The integrated image also scans Wi-Fi and advertises Bluetooth Find Me."),
+    "sensors": ("Workbench sensors", "shell", (BENCH_WORKBENCH, BUILT_WORKBENCH, "firmware/e84-workbench-0.6.1-dev.hex", "logs/dashboard-before-unified.hex", "workspace/e84-shell/build/app_combined.hex"), "Use Workbench to stream motion, temperature, humidity, pressure, compass and microphone levels, view radar presence and range, and control board I/O. The integrated image also scans Wi-Fi and advertises Bluetooth Find Me."),
     "gesture": ("Radar gestures", "gesture", ("workspace/10-radar-example/build/app_combined.hex",), "Run the DEEPCRAFT radar gesture classifier and inspect its reported labels and scores. Press SW2 after connecting to replay startup output."),
     "ml": ("ML profiler", "ml", ("workspace/22-ml-profiler/build/app_combined.hex",), "Run Infineon’s regression dataset and compare CPU and NPU inference timings. Press SW2 after connecting to rerun the local regression."),
     "camera": ("USB camera and Face ID", "camera", ("workspace/23-usb-face-id/build/app_combined.hex",), "Plug the camera into J2 and the computer into J1. Open the integrated Face ID viewer in Chrome or Edge. The viewer uses its own serial connection for JPEG video and face metadata."),
@@ -26,7 +28,7 @@ RADIO_FALLBACKS = {
 
 
 def firmware_images():
-    if (ROOT / "firmware/e84-workbench-0.6.2-dev.hex").is_file():
+    if any((ROOT / path).is_file() for path in (BENCH_WORKBENCH, BUILT_WORKBENCH)):
         return IMAGES
     return {**IMAGES, **RADIO_FALLBACKS}
 CAMERA_VIEWER = ROOT / "workspace/23-usb-face-id/proj_cm55/web_streaming"

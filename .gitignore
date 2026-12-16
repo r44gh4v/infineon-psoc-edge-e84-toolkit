@@ -4,6 +4,7 @@
 /downloads/
 /firmware/*
 !/firmware/README.md
+!/firmware/workbench/
 
 # Per-board flash snapshots and machine-local records.
 /backups/oob-*/

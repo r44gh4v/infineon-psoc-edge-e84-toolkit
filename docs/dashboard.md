@@ -2,6 +2,24 @@
 
 The dashboard runs on your computer and talks to the kit through KitProg3 (J1). You can try its preview before connecting a board. Run [Hello World](first-hour.md) for the full toolchain setup if you need to build or flash firmware.
 
+## Build Workbench from a fresh checkout
+
+Follow the Windows tool setup in [the first lab](first-hour.md). Then run this from the repo root.
+
+```powershell
+.\.venv\Scripts\python.exe tools/build_workbench.py
+```
+
+The script uses ModusToolbox Project Creator to fetch missing Infineon examples and downloads the matching Bosch sensor sources. It checks source revisions before applying the workshop changes and builds locally. The first run can take several minutes. The output is `workspace/e84-workbench/build/app_combined.hex`. The dashboard finds that build automatically. Reload the page if it was already open.
+
+Building does not program a board or create a backup. To run an unattended check on a kit already running the integrated version, close the dashboard connection and run:
+
+```powershell
+.\.venv\Scripts\python.exe tools/check_workbench.py -k COM9 --radios
+```
+
+Replace `COM9` with the kit port. Omit `--radios` to check sensors and radar only. Radio checks start Find Me advertising until reboot and scan for access points. The report prints a count and leaves network names out.
+
 ## Which firmware should I flash?
 
 **Already running Workbench?** Choose **Board → Connect**. Check the reported version and sample rate. Use **Demo data** for a simulated session. **End demo** clears it. **Setup** opens instructions without leaving your tab.
@@ -47,7 +65,7 @@ Flash **ML profiler** in the Firmware picker, close the dialog, and click **Conn
 | Kit camera and Face ID | J2 USB host camera, JPEG video, and on-device face inference from the same image. The vendor viewer owns J1 at 2 Mbaud. |
 | Radar gestures / ML Profiler | Vendor gesture classification and CPU/NPU timing labs. Each is a reference workload with its own serial output. |
 
-The camera viewer and sensor shell both use the KitProg3 SCB2 UART with different framing and baud rates. The radar gesture example and Workbench ranging both initialize the same radar SPI controller and program different acquisition profiles. A shared firmware would need a serial mode handoff for camera and an acquisition handoff for radar. The standalone ML Profiler is still pending integration.
+The camera viewer and sensor shell both use the KitProg3 SCB2 UART with different framing and baud rates. The radar gesture example and Workbench ranging both initialize the same radar SPI controller and program different acquisition profiles. A shared firmware would need a serial mode handoff for camera and an acquisition handoff for radar. The ML Profiler and Face ID also have separate CM55 entry points and inference runtimes. A shared application could use explicit modes, one owner for each peripheral, and on-demand inference on the CM55. Combining the existing images would leave these conflicts unresolved.
 
 If the dashboard already shows live sensor readings, keep the image on the board. Connect the computer to **J1 (KitProg3)**, run **`tools/dashboard.cmd`** on Windows or **`sh tools/dashboard.sh`** on macOS/Linux, open the printed address, and choose **Sensor shell** and your kit's COM port. The browser dashboard stays on the computer. The kit runs the matching firmware.
 
@@ -94,7 +112,7 @@ If no port appears, check the J1 cable and click **Refresh**. If 8484 is taken, 
 
 Use the flash recipe under **Which firmware should I flash?** for the baseline sensor shell. Verify the kit's factory backup with `e84 restore -k YOUR_FULL_PROBE_SERIAL --check-only` before flashing. Follow the [backup guidance](debug-and-recover.md) if it is missing.
 
-The local Workbench image `firmware/e84-workbench-0.6.2-dev.hex` combines Wi-Fi, BLE, sensors and radar. Build `workspace/e84-dashboard` to reproduce it in this workshop. Select **Workbench sensors** in the Firmware picker, then connect with the **Sensor dashboard** profile. Use **Overview → Wi-Fi → Scan Wi-Fi** after the dashboard shows **Connected**. This scan uses the kit radio and lists nearby access points without joining them. The panel explains why scanning is unavailable if the button is disabled. Bluetooth Find Me demonstrates short-range alerts using the Bluetooth LE Immediate Alert Service. In **BLE Find Me**, click **Start kit Bluetooth**, then **Connect Bluetooth** and choose **Find Me Target**. The BLE alerts appear in the dashboard and leave the LEDs available for manual control. COM9 received an Immediate Alert write while a Wi-Fi scan and radar acquisition were active.
+The Workbench build combines Wi-Fi, BLE, sensors and radar. Use the build instructions above to reproduce it locally. Select **Workbench sensors** in the Firmware picker, then connect with the **Sensor dashboard** profile. Use **Overview → Wi-Fi → Scan Wi-Fi** after the dashboard shows **Connected**. This scan uses the kit radio and lists nearby access points without joining them. The panel explains why scanning is unavailable if the button is disabled. Bluetooth Find Me demonstrates short-range alerts using the Bluetooth LE Immediate Alert Service. In **BLE Find Me**, click **Start kit Bluetooth**, then **Connect Bluetooth** and choose **Find Me Target**. The BLE alerts appear in the dashboard and leave the LEDs available for manual control. COM9 received an Immediate Alert write while a Wi-Fi scan and radar acquisition were active.
 
 
 | Try this | What the dashboard shows or changes |

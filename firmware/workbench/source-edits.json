@@ -1,0 +1,393 @@
+{
+  "Makefile": {
+    "source": "hello",
+    "path": "proj_cm33_ns/Makefile",
+    "sha256": "da2fe4dad03f124302cfbfafacb1dc2cce50df06f9daf941eb576e624d1f1227",
+    "edits": [
+      [
+        75,
+        75,
+        [
+          "# Bound the radar driver's soft-reset wait (default 0xFFFFFFFF register reads = hours if the radar stops answering).",
+          "# The driver header uses #ifndef, so this applies to config() and start_frame(false) without editing the library.",
+          "DEFINES+=XENSIV_BGT60TRXX_RESET_WAIT_TIMEOUT=2000U"
+        ]
+      ],
+      [
+        135,
+        135,
+        [
+          "COMPONENTS+= FREERTOS LWIP MBEDTLS RTOS_AWARE WICED_BLE",
+          "DEFINES+=CYBSP_BT_PLATFORM_CFG_BAUD_FEATURE=3000000",
+          "MBEDTLSFLAGS = MBEDTLS_USER_CONFIG_FILE='\"configs/mbedtls_user_config.h\"'",
+          "DEFINES+=$(MBEDTLSFLAGS) CYBSP_WIFI_CAPABLE CY_RETARGET_IO_CONVERT_LF_TO_CRLF CY_RTOS_AWARE ",
+          "DEFINES+=IFX_TF_PSA IFX_TF_PSA_CRYPTO",
+          "DEFINES+=TF_PSA_CRYPTO_CONFIG_FILE='\"configs/tf_psa_crypto_config.h\"'",
+          "DEFINES+=TF_PSA_CRYPTO_USER_CONFIG_FILE='\"configs/tf_psa_crypto_user_config.h\"'"
+        ]
+      ],
+      [
+        136,
+        136,
+        [
+          "",
+          "# e84-shell: float printf + math",
+          "LDFLAGS+=-u _printf_float",
+          "LDLIBS+=-lm",
+          "",
+          ""
+        ]
+      ]
+    ]
+  },
+  "FreeRTOSConfig.h": {
+    "source": "wifi",
+    "path": "proj_cm33_ns/FreeRTOSConfig.h",
+    "sha256": "f003f52fe66c0439ae9d4e6176bde31eef5b080e9397447f6ca4bd15cd6b1d9a",
+    "edits": [
+      [
+        106,
+        107,
+        [
+          "#define configUSE_TICK_HOOK                     1"
+        ]
+      ],
+      [
+        207,
+        208,
+        [
+          "#define configUSE_TICKLESS_IDLE                 0"
+        ]
+      ],
+      [
+        237,
+        237,
+        [
+          ""
+        ]
+      ]
+    ]
+  },
+  "retarget_io_init.c": {
+    "source": "hello",
+    "path": "proj_cm33_ns/retarget_io_init.c",
+    "sha256": "6334ca14e4a574bdecaa837dd3d37473ab98f9b2b1d2d2d7ae449cc63738eeb3",
+    "edits": [
+      [
+        42,
+        42,
+        [
+          "#include <stdio.h>"
+        ]
+      ],
+      [
+        148,
+        148,
+        [
+          "/*******************************************************************************",
+          "* Runtime debug-UART speed change",
+          "*******************************************************************************/",
+          "typedef struct { uint32_t baud; uint32_t ovs; uint32_t div; } debug_uart_rate_t;",
+          "",
+          "/* div = divide-by (the PDL divider register takes div - 1). 115200 is the BSP setting (design.modus). */",
+          "static const debug_uart_rate_t debug_uart_rates[] =",
+          "{",
+          "    {  115200UL, 10UL, 87UL },   /* 114943 baud, -0.22 % */",
+          "    { 1000000UL, 10UL, 10UL },   /* exact */",
+          "    { 2000000UL, 10UL,  5UL },   /* exact */",
+          "};",
+          "#define DEBUG_UART_NRATES   (sizeof(debug_uart_rates) / sizeof(debug_uart_rates[0]))",
+          "",
+          "static const debug_uart_rate_t *debug_uart_cur = &debug_uart_rates[0];",
+          "",
+          "static const debug_uart_rate_t *debug_uart_find(uint32_t baud)",
+          "{",
+          "    for (uint32_t i = 0U; i < DEBUG_UART_NRATES; i++)",
+          "    {",
+          "        if (debug_uart_rates[i].baud == baud) { return &debug_uart_rates[i]; }",
+          "    }",
+          "    return NULL;",
+          "}",
+          "",
+          "cy_stc_scb_uart_context_t *debug_uart_ctx(void) { return &DEBUG_UART_context; }",
+          "",
+          "bool debug_uart_rate_supported(uint32_t baud) { return debug_uart_find(baud) != NULL; }",
+          "",
+          "uint32_t debug_uart_baud(void) { return debug_uart_cur->baud; }",
+          "",
+          "void debug_uart_settings(uint32_t *ovs, uint32_t *div)",
+          "{",
+          "    if (ovs != NULL) { *ovs = debug_uart_cur->ovs; }",
+          "    if (div != NULL) { *div = debug_uart_cur->div; }",
+          "}",
+          "",
+          "uint32_t debug_uart_actual(uint32_t baud)",
+          "{",
+          "    const debug_uart_rate_t *r = debug_uart_find(baud);",
+          "    if (r == NULL) { return 0U; }",
+          "    /* divider output * current divide-by = the divider's source clock (100 MHz) */",
+          "    uint32_t out = Cy_SysClk_PeriPclkGetFrequency((en_clk_dst_t)CYBSP_DEBUG_UART_CLK_DIV_GRP_NUM,",
+          "                                                  CY_SYSCLK_DIV_16_BIT, CYBSP_DEBUG_UART_CLK_DIV_NUM);",
+          "    return (uint32_t)(((uint64_t)out * debug_uart_cur->div) / ((uint64_t)r->div * r->ovs));",
+          "}",
+          "",
+          "/* SCB2 must be disabled. Programs the divider and the oversample, checking every status. */",
+          "static int debug_uart_program(const debug_uart_rate_t *r)",
+          "{",
+          "    const en_clk_dst_t grp = (en_clk_dst_t)CYBSP_DEBUG_UART_CLK_DIV_GRP_NUM;",
+          "    int e = 0;",
+          "    if (CY_SYSCLK_SUCCESS != Cy_SysClk_PeriPclkDisableDivider(grp, CY_SYSCLK_DIV_16_BIT, CYBSP_DEBUG_UART_CLK_DIV_NUM)) { e = 2; }",
+          "    if ((e == 0) &&",
+          "        (CY_SYSCLK_SUCCESS != Cy_SysClk_PeriPclkSetDivider(grp, CY_SYSCLK_DIV_16_BIT, CYBSP_DEBUG_UART_CLK_DIV_NUM, r->div - 1UL))) { e = 2; }",
+          "    /* always re-enable the divider, even after a failed write */",
+          "    if ((CY_SYSCLK_SUCCESS != Cy_SysClk_PeriPclkEnableDivider(grp, CY_SYSCLK_DIV_16_BIT, CYBSP_DEBUG_UART_CLK_DIV_NUM)) && (e == 0)) { e = 2; }",
+          "    /* SetOverSample rejects a NULL context (it reads irdaEnableLowPowerReceiver) */",
+          "    if ((e == 0) && (CY_SCB_UART_SUCCESS != Cy_SCB_UART_SetOverSample(CYBSP_DEBUG_UART_HW, r->ovs, &DEBUG_UART_context))) { e = 3; }",
+          "    return e;",
+          "}",
+          "",
+          "int debug_uart_apply(uint32_t baud, uint32_t *actual)",
+          "{",
+          "    const debug_uart_rate_t *r = debug_uart_find(baud);",
+          "    if (r == NULL) { return 1; }",
+          "    if (actual != NULL) { *actual = debug_uart_actual(baud); }",
+          "",
+          "    /* (a) drain: everything printed so far leaves at the old rate (Disable would drop the TX FIFO) */",
+          "    (void)fflush(stdout);",
+          "    while (!Cy_SCB_UART_IsTxComplete(CYBSP_DEBUG_UART_HW)) { }",
+          "",
+          "    /* (b) park TX high (idle) as a GPIO so the host sees no glitch while the SCB is off */",
+          "    Cy_GPIO_Set(CYBSP_DEBUG_UART_TX_PORT, CYBSP_DEBUG_UART_TX_PIN);",
+          "    Cy_GPIO_SetHSIOM(CYBSP_DEBUG_UART_TX_PORT, CYBSP_DEBUG_UART_TX_PIN, HSIOM_SEL_GPIO);",
+          "",
+          "    /* (c)-(e) */",
+          "    Cy_SCB_UART_Disable(CYBSP_DEBUG_UART_HW, NULL);",
+          "    int e = debug_uart_program(r);",
+          "    if (e != 0)",
+          "    {",
+          "        r = &debug_uart_rates[0];          /* back to the BSP default */",
+          "        (void)debug_uart_program(r);",
+          "        if (actual != NULL) { *actual = 0U; }",
+          "    }",
+          "    debug_uart_cur = r;",
+          "",
+          "    /* (f) re-enable, give TX back to the SCB, drop anything received during the switch */",
+          "    Cy_SCB_UART_Enable(CYBSP_DEBUG_UART_HW);",
+          "    Cy_GPIO_SetHSIOM(CYBSP_DEBUG_UART_TX_PORT, CYBSP_DEBUG_UART_TX_PIN, CYBSP_DEBUG_UART_TX_HSIOM);",
+          "    Cy_SCB_UART_ClearRxFifo(CYBSP_DEBUG_UART_HW);",
+          "    Cy_SCB_UART_ClearRxFifoStatus(CYBSP_DEBUG_UART_HW, CY_SCB_UART_RX_INTR_MASK);",
+          "    return e;",
+          "}",
+          ""
+        ]
+      ]
+    ]
+  },
+  "retarget_io_init.h": {
+    "source": "hello",
+    "path": "proj_cm33_ns/retarget_io_init.h",
+    "sha256": "5f38d5cab95a31b55e3301751f3bb91b5f846f1fccb5bc60dff555a58ebab57e",
+    "edits": [
+      [
+        67,
+        67,
+        [
+          "/* Runtime debug-UART speed change (e84-shell \"baud\" command).",
+          " * Supported rates (clk_peri group 1 = 100 MHz, rate = 100 MHz / (div * ovs)):",
+          " *   115200 (ovs 10, div 87 = BSP default), 1000000 (ovs 10, div 10),",
+          " *   2000000 (ovs 10, div 5). 921600 was removed in 0.5.1: KitProg3 garbles it.",
+          " * debug_uart_apply() drains TX, parks TX high as a GPIO, disables SCB2, reprograms the divider and the",
+          " * oversample, re-enables SCB2, restores the TX pin and clears the RX FIFO plus its error status.",
+          " * Returns 0 on success, 1 = unsupported rate, 2 = clock divider error, 3 = oversample error.",
+          " * On errors 2/3 the BSP default (115200) is restored. */",
+          "cy_stc_scb_uart_context_t *debug_uart_ctx(void);",
+          "bool     debug_uart_rate_supported(uint32_t baud);",
+          "int      debug_uart_apply(uint32_t baud, uint32_t *actual);",
+          "uint32_t debug_uart_baud(void);                    /* configured nominal rate */",
+          "uint32_t debug_uart_actual(uint32_t baud);         /* real bit rate for a table rate (0 if unsupported) */",
+          "void     debug_uart_settings(uint32_t *ovs, uint32_t *div);   /* current oversample and divide-by */",
+          ""
+        ]
+      ]
+    ]
+  },
+  "ble/workbench_ble.c": {
+    "source": "ble",
+    "path": "proj_cm33_ns/source/main.c",
+    "sha256": "6c24cddb3cc410549c24e2e08b699b6aafc77bfa1ad3eefcc37fdd572561beec",
+    "edits": [
+      [
+        60,
+        60,
+        [
+          "/* Keep the Workbench UART reserved for its JSON transport. */",
+          "#define printf(...) ((void)0)",
+          ""
+        ]
+      ],
+      [
+        99,
+        101,
+        [
+          ""
+        ]
+      ],
+      [
+        112,
+        112,
+        [
+          "static volatile bool ble_ready;"
+        ]
+      ],
+      [
+        115,
+        117,
+        []
+      ],
+      [
+        118,
+        171,
+        []
+      ],
+      [
+        193,
+        229,
+        [
+          "    /* The sensor shell owns the board LEDs. */"
+        ]
+      ],
+      [
+        328,
+        355,
+        [
+          "    /* The sensor shell owns the board LEDs. */"
+        ]
+      ],
+      [
+        828,
+        888,
+        [
+          "    wiced_result_t cy_result;",
+          "    wiced_result_t wiced_result;",
+          "    wiced_bt_gatt_status_t gatt_status;"
+        ]
+      ],
+      [
+        920,
+        921,
+        [
+          "    ble_ready = wiced_result == WICED_BT_SUCCESS;",
+          "",
+          "    /* Report failure to the Workbench through its status command. */"
+        ]
+      ],
+      [
+        924,
+        925,
+        [
+          "        return;"
+        ]
+      ],
+      [
+        968,
+        968,
+        [
+          "                ble_ready = false;"
+        ]
+      ],
+      [
+        1023,
+        1030,
+        [
+          "",
+          "bool workbench_ble_ready(void)"
+        ]
+      ],
+      [
+        1031,
+        1032,
+        [
+          "    return ble_ready;"
+        ]
+      ],
+      [
+        1034,
+        1046,
+        [
+          "unsigned workbench_ble_alert_level(void)"
+        ]
+      ],
+      [
+        1047,
+        1100,
+        [
+          "    return app_ias_alert_level[0];"
+        ]
+      ],
+      [
+        1102,
+        1118,
+        [
+          "int workbench_ble_start(void)"
+        ]
+      ],
+      [
+        1119,
+        1125,
+        [
+          "    return (int)wiced_bt_stack_init(app_bt_management_callback, &cy_bt_cfg_settings);"
+        ]
+      ],
+      [
+        1126,
+        1196,
+        []
+      ]
+    ]
+  },
+  "bmm350/bmm350.c": {
+    "source": "bmm350",
+    "path": "bmm350.c",
+    "sha256": "f8197b3bc4394f826432cb05acd83d184374da21d5d7cda143f3f8042165b26e",
+    "edits": [
+      [
+        196,
+        199,
+        []
+      ],
+      [
+        212,
+        225,
+        [
+          "        /* e84-shell patch (Bosch issue #3): the original v1.4.0 code issued a soft reset here",
+          "         * (CMD register 0x7E = BMM350_CMD_SOFTRESET, then BMM350_SOFT_RESET_DELAY). Over I3C that reset",
+          "         * drops the sensor's dynamic address / I3C mode, so every following access fails. The whole",
+          "         * reset write (and its delay) is removed. The caller (proj_cm33_ns/mag.c) performs the soft reset",
+          "         * itself, waits BMM350_SOFT_RESET_DELAY (24 ms) and re-assigns the I3C address before calling",
+          "         * bmm350_init(). The power-on start-up delay above is kept. */"
+        ]
+      ],
+      [
+        1270,
+        1270,
+        [
+          "            /* e84-shell patch: bound the CMD_DONE poll (originally unbounded). 100 x 300 us = 30 ms. */",
+          "            uint8_t otp_tries = 0;",
+          ""
+        ]
+      ],
+      [
+        1272,
+        1272,
+        [
+          "                if (++otp_tries > 100U)",
+          "                {",
+          "                    rslt = BMM350_E_OTP_UNDEFINED;",
+          "                    break;",
+          "                }",
+          ""
+        ]
+      ]
+    ]
+  }
+}
