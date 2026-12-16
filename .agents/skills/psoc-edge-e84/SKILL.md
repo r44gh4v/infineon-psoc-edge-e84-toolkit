@@ -5,11 +5,11 @@ description: Bring up, program, debug, and bench-test the Infineon KIT_PSE84_AI 
 
 # Work with KIT_PSE84_AI
 
-Use the project containing `tools/e84.cmd` and `docs/first-hour.md` as the working directory. Read the [first lab](../../../docs/first-hour.md) for a new checkout, the [host tool guide](../../../tools/README.md) for serial and dashboard commands, and the [feature index](../../../docs/features.md) for the next experiment. If the skill was copied out of the repo, locate the kit workspace before assuming a tool or generated app exists.
+Use the project containing `tools/e84.py` and `docs/first-hour.md` as the working directory. Read the [first lab](../../../docs/first-hour.md) for a new checkout, the [host tool guide](../../../tools/README.md) for serial and dashboard commands, and the [feature index](../../../docs/features.md) for the next experiment. If the skill was copied out of the repo, locate the kit workspace before assuming a tool or generated app exists.
 
 ## Choose the right path
 
-- **A fresh Windows host.** Install ModusToolbox Tools, Programming Tools and Arm GCC, then run `tools/setup-host.ps1` in PowerShell. Use `.\tools\e84.cmd doctor` and `.\tools\e84.cmd kits`. The repo carries the host tools. Use Infineon's Project Creator to fetch its applications locally.
+- **A fresh Windows host.** Install ModusToolbox Tools, Programming Tools and Arm GCC, then run `tools/setup-host.ps1` in PowerShell. Use `.\.venv\Scripts\python.exe tools/e84.py doctor` and `.\.venv\Scripts\python.exe tools/e84.py kits`. The repo carries the host tools. Use Infineon's Project Creator to fetch its applications locally.
 - **Identify or program a board.** J1 is KitProg3, which provides programming, debugging and the UART. J2 is the MCU USB port used by the USB camera in host mode. Identify the full serial first. Verify the per-serial factory backup before programming a new kit. Keep the UART terminal and dashboard disconnected from the selected port during commands.
 - **Build an example.** Use `e84 new <example-id> <name>` and `e84 build <name>`. Use `e84 deps <name>` after changing dependency files. Run dependency jobs serially because apps share the vendor checkouts. Create apps on a path without spaces. Use the official `KIT_PSE84_AI` board ID and retain the three subprojects.
 - **Use the dashboard.** Read the [dashboard guide](../../../docs/dashboard.md). Use `e84 cmd info -k <serial>` for the lab shell and `workbench` for the dashboard image. Match the profile to the running app. Wi-Fi Scan, BLE Find Me, radar gestures and ML Profiler use separately flashed Infineon apps. Use Other labs / UART for other applications. Start at 115200, select the exact COM port, and disconnect before opening it elsewhere.

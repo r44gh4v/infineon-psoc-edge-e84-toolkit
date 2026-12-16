@@ -10,6 +10,14 @@ from urllib.parse import urlsplit
 import serial
 
 PAGE = Path(__file__).with_name("dashboard.html")
+ASSETS = {
+    "/dashboard.css": "text/css; charset=utf-8",
+    "/dashboard-data.js": "text/javascript; charset=utf-8",
+    "/dashboard-panels.js": "text/javascript; charset=utf-8",
+    "/dashboard-visuals.js": "text/javascript; charset=utf-8",
+    "/dashboard-media.js": "text/javascript; charset=utf-8",
+    "/vendor/echarts.min.js": "text/javascript; charset=utf-8",
+}
 IDLE_SECONDS = 15
 
 
@@ -48,8 +56,8 @@ def run_dashboard(port, find_kits, open_browser):
             path = urlsplit(self.path).path
             if path in ("/", "/dashboard.html"):
                 self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
-            elif path == "/dashboard-panels.js":
-                self.reply(200, PAGE.with_name("dashboard-panels.js").read_bytes(), "text/javascript; charset=utf-8")
+            elif path in ASSETS:
+                self.reply(200, (PAGE.parent / path.lstrip("/")).read_bytes(), ASSETS[path])
             elif path == "/api/kits":
                 self.reply(200, {"kits": find_kits(), "token": token})
             else:

@@ -3,7 +3,7 @@
 Use this path to get a sensor reading quickly. It requires a backed-up KIT_PSE84_AI and replaces its running application. Complete the [kit and backup checks](first-hour.md#3-keep-a-way-back) first. This lab uses Infineon's tested [MicroPython v1.0.0 build for this kit](https://github.com/Infineon/micropython-psoc-edge/releases/tag/v1.0.0).
 
 ```powershell
-.\tools\e84.cmd micropython -k $kit
+.\.venv\Scripts\python.exe tools/e84.py micropython -k $kit
 ```
 
 The launcher downloads that release into `firmware/micropython/`. Wait for programming to verify. Open a serial terminal that can send keystrokes, such as Tera Term, PuTTY or Thonny configured for generic MicroPython. Select the kit's COM port at **115200 8N1**. Close other serial clients first. Press Enter, or Ctrl+C if a script is running, to reach `>>>`. The e84 `monitor` command only displays UART output.

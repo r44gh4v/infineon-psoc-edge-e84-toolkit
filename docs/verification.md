@@ -14,6 +14,10 @@ These are bench results for KIT_PSE84_AI on Windows, using the USB-camera varian
 | ML profiler | The CM55 + Ethos-U55 local example passed all 100 supplied regression inputs. The dashboard extracted average CPU and NPU times of 219.86 µs and 457.58 µs from the reported cycles and clocks. | One supplied model in Debug. Use your own model and inputs to measure application performance. |
 | Vision, display and audio output | The [dashboard guide](dashboard.md) points to Infineon's USB camera viewer, DSI display, USB audio, and physical speaker examples. | These accessory paths remain separate validation tasks. |
 
+## Tabbed dashboard browser checks
+
+With the board disconnected, Chrome rendered the offline ECharts package, the sensor tabs, the radar waterfall, distance rings, peak paths, and raw radar profiles. The browser check also exercised keyboard tab navigation, narrow screen layout, JSONL capture loading, invalid or missing readings, and zero values. Wi-Fi, BLE, gesture and profiler plots used representative firmware lines. The USB media test used a generated video stream and a generated audio input. These checks establish rendering and parsing behavior. The hardware results above refer to earlier bench runs.
+
 ## Add evidence another builder can use
 
 Record the exact board revision, SDK and example revision, wiring or accessories, command, expected result, observed result and final firmware state. Use a brief excerpt or a sanitized result in shared material. Keep serials, raw console captures, factory images and credentials in the local bench records. If a result was observed only once, record the duration and conditions rather than generalizing.

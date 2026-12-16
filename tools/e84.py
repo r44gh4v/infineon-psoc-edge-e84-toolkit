@@ -47,7 +47,8 @@ try:
     import serial
     import serial.tools.list_ports
 except ImportError:  # pragma: no cover
-    sys.exit(r"pyserial missing. Run .\tools\setup-host.ps1 and use .\tools\e84.cmd.")
+    sys.exit("pyserial missing. Run python -m pip install -r tools/requirements.txt "
+             "with the same Python interpreter you use to launch this tool.")
 
 HERE = Path(__file__).resolve().parent
 KIT_DIR = HERE.parent

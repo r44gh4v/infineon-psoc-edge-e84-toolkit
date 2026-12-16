@@ -17,13 +17,20 @@ const alertCharacteristic = 0x2a06;
 
 function syncPanelControls() {
   const mode = $("mode").value;
+  document.body.dataset.mode = mode;
+  $("profileTitle").textContent = $("mode").selectedOptions[0].textContent;
   $("mode").disabled = Boolean(port) || $("connect").disabled;
   $("consoleBaud").disabled = Boolean(port);
   document.querySelectorAll("[data-profile]").forEach(el => { el.hidden = el.dataset.profile !== mode; });
   const unavailable = !port || panelBusy || switching || $("connect").disabled;
   document.querySelectorAll("[data-shell-action]").forEach(el => { el.disabled = unavailable; });
   $("send").disabled = $("cmd").disabled = unavailable || (mode !== "shell" && mode !== "console");
-  $("streamToggle").textContent = streamEnabled ? "Pause stream" : "Resume stream";
+  $("streamToggle").textContent = streamEnabled ? "Pause" : "Resume";
+  $("preview").disabled = Boolean(port) || $("connect").disabled;
+  if (port) $("connectionLabel").textContent = $("connect").textContent === "Disconnect"
+    ? (mode === "shell" && !streamEnabled ? "Paused" : "Connected")
+    : "Connecting";
+  else if (document.body.dataset.preview !== "true") $("connectionLabel").textContent = "Disconnected";
 }
 
 function resetPanelSession() {
@@ -46,11 +53,8 @@ function resetPanelSession() {
   $("magDetails").textContent = $("i2cResults").textContent = $("registerResults").textContent = "";
   $("log").textContent = "";
   $("btnState").classList.remove("pressed");
-  for (const channels of Object.values(series)) channels.forEach(values => { values.length = 0; });
-  for (const id of ["temp","rh","press","alt","ax","ay","az","gx","gy","gz","micdb","micpk","miczc",
-                    "mic0","mic1","rpres","rrange","rsnr","mhead","mabs","mtemp","mx","my","mz","btnState"]) {
-    $(id).textContent = "–";
-  }
+  [$("led1"), $("led2")].forEach(button => button.classList.remove("on"));
+  resetVisualSession();
   $("mtilt").textContent = "";
   $("fw").textContent = "Connecting…";
 }
@@ -84,16 +88,26 @@ function panelAction(id, action) {
 function finishRecording() {
   if (!recording) return;
   recording = false;
-  $("record").textContent = "Start recording";
-  $("recordStatus").textContent = captured.length + " samples ready to export";
+  $("record").textContent = "Record";
+  $("record").classList.remove("on");
+  $("recordStatus").textContent = captured.length + " records ready to export";
   $("export").disabled = !captured.length;
 }
 
+function capturePacket(packet, kind) {
+  if (!recording) return;
+  captured.push({host_time: new Date().toISOString(), kind, ...packet});
+  if (captured.length >= maxSamples) finishRecording();
+  else if (captured.length % 10 === 0) $("recordStatus").textContent = captured.length + " records";
+}
+
 function handlePanelPacket(d) {
-  if (recording && "t" in d) {
-    captured.push({host_time: new Date().toISOString(), ...d});
-    if (captured.length >= maxSamples) finishRecording();
-    else if (captured.length % 10 === 0) $("recordStatus").textContent = captured.length + " samples";
+  if (d.cmd === "radar off") {
+    startedRadarHere = false;
+    radarLive = false;
+    profile = null;
+    Object.assign(telemetry.latest, {radar_live:0, presence:0, range_m:null, snr:null, motion:null});
+    requestRender();
   }
   if (d.fw) {
     $("boardDetails").textContent = [d.board, d.core, "uptime " + Math.round(d.uptime_ms / 1000) + " s",
@@ -106,12 +120,15 @@ function handlePanelPacket(d) {
   if (d.radar) {
     $("radarDetails").textContent = (d.live ? "Live" : "Waiting for frames") +
       " · " + d.frames + " frames · " + d.spi_overflows + " SPI overflows · " + d.stalls + " stalls";
+    if (Number.isFinite(d.thr)) $("radarThreshold").value = d.thr;
+    if (Number.isFinite(d.hold_ms)) $("radarHold").value = d.hold_ms;
   }
 }
 
 function handleDemoLine(raw) {
   const line = raw.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "").trim();
   if (!line) return;
+  requestRender();
   log(line);
   if ($("mode").value === "wifi") {
     if (/^Scanning (?:without|for|in)\b/i.test(line)) {
@@ -134,11 +151,14 @@ function handleDemoLine(raw) {
     }
   } else if ($("mode").value === "ble" && /Local Bluetooth Address|Advertisement State Change|Alert Level\s*=|(?:Dis)?Connected\s*:\s*BDA/i.test(line)) {
     $("bleUartStatus").textContent = line;
+    const confirmed = /Alert Level\s*=\s*([012])\b/i.exec(line);
+    if (confirmed) addBleEvent(Number(confirmed[1]));
   } else if ($("mode").value === "gesture") {
     const score = /^label:\s*([^:]+):\s*score:\s*(-?\d+(?:\.\d+)?)$/i.exec(line);
     if (score && gestureScores.size < 32) gestureScores.set(score[1].trim(), score[2]);
     const output = /^Output:\s*(.+)$/i.exec(line);
     if (output) {
+      addGestureFrame(gestureScores);
       $("gestureLabel").textContent = output[1];
       $("gestureStatus").textContent = ++gestureCount + " outputs in this session";
       $("gestureScores").replaceChildren();
@@ -184,9 +204,18 @@ function disconnectBluetooth() {
 }
 
 $("mode").onchange = () => {
+  stopPreview();
+  if ($("mode").value !== "media") stopUsbMedia();
+  else refreshMediaDevices();
+  $("connectionError").hidden = true;
   if ($("mode").value !== "ble") disconnectBluetooth();
   syncPanelControls();
-  $("fw").textContent = $("mode").value === "shell" ? "firmware: e84-shell expected" : "Connect to read the running demo";
+  selectView(view);
+  $("fw").textContent = ({
+    shell: "Firmware expected: e84-shell",
+    media: "Preview a USB camera or inspect the kit's USB Audio Recorder input"
+  })[$("mode").value] || "Connect to read the running demo";
+  requestRender();
 };
 document.querySelectorAll("main > .card:not([data-profile]):not(.wide)").forEach(card => { card.dataset.profile = "shell"; });
 $("group").onchange = () => { if (port && streamEnabled) startStreams().catch(e => log(e.message)); };
@@ -198,15 +227,16 @@ panelAction("streamToggle", async () => {
 
 panelAction("sampleOnce", async () => {
   if (streamEnabled) await requestPanel("stream off", d => d.cmd === "stream");
-  try { await requestPanel("read " + $("group").value, d => "t" in d); }
+  try { await requestPanel("read " + $("group").value, sensorTimestamp); }
   finally { if (streamEnabled) await startStreams(); }
 });
 $("record").onclick = () => {
   if (recording) { finishRecording(); return; }
   captured = [];
   recording = true;
-  $("recordStatus").textContent = "Recording up to " + maxSamples + " samples";
+  $("recordStatus").textContent = "Recording up to " + maxSamples + " records";
   $("record").textContent = "Stop recording";
+  $("record").classList.add("on");
   $("export").disabled = true;
 };
 $("export").onclick = () => {
@@ -218,6 +248,23 @@ $("export").onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
+for (const n of [1,2]) {
+  panelAction("led" + n, async () => {
+    const state = ledState[n - 1] ? 0 : 1;
+    await requestPanel("led " + n + " " + state, d => d.cmd === "led");
+    ledState[n - 1] = state;
+    $("led" + n).classList.toggle("on", Boolean(state));
+    const current = telemetry.latest.led || [null,null];
+    telemetry.latest.led = current.map((value,index) => index === n - 1 ? state : value);
+    requestRender();
+  });
+}
+document.querySelectorAll("[data-rgb]").forEach(button => panelAction(button.id, async () => {
+  const values = button.dataset.rgb;
+  await requestPanel("rgb " + values, d => d.cmd === "rgb");
+  telemetry.latest.rgb = values.split(" ").map(Number);
+  requestRender();
+}));
 panelAction("boardInfo", async () => {
   const info = await requestPanel("info", d => Boolean(d.fw));
   if (/^0\.6\./.test(info.ver)) await requestPanel("workbench", d => d.cmd === "workbench");
@@ -225,6 +272,15 @@ panelAction("boardInfo", async () => {
 panelAction("scanI2c", async () => {
   const d = await requestPanel("i2cscan", d => Array.isArray(d.i2c));
   $("i2cResults").textContent = d.i2c.join(", ") || "No addresses acknowledged";
+  const known = {"0x18":"Audio codec", "0x44":"SHT40", "0x68":"BMI270", "0x77":"DPS368"};
+  const addresses = [...new Set([...Object.keys(known), ...d.i2c])].sort();
+  $("busMap").replaceChildren(...addresses.map(addr => {
+    const node = document.createElement("span");
+    const found = d.i2c.includes(addr);
+    node.classList.toggle("active", found);
+    node.textContent = [addr, known[addr], found ? "ACK" : "No reply"].filter(Boolean).join(" · ");
+    return node;
+  }));
 });
 panelAction("readI2c", async () => {
   const address = $("i2cAddress").value.trim().replace(/^0x/i, "");
@@ -246,9 +302,6 @@ panelAction("radarOn", async () => {
 });
 panelAction("radarOff", async () => {
   await ack("radar off");
-  startedRadarHere = false; radarLive = false; profile = null;
-  $("rpres").textContent = "off";
-  $("rrange").textContent = $("rsnr").textContent = "–";
   $("radarDetails").textContent = "Radar stopped";
 });
 panelAction("radarStatus", async () => {

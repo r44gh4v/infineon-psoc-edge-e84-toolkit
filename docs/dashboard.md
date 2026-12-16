@@ -1,15 +1,25 @@
 # Board dashboard
 
-Use the dashboard after [Hello World](first-hour.md). The browser runs on your computer and talks to the kit over J1. Select the profile for the app already running on the kit. Programming happens through KitProg3 and the CLI.
+The dashboard runs on your computer and talks to the kit through KitProg3 (J1). You can try its preview before connecting a board. Run [Hello World](first-hour.md) for the full toolchain setup if you need to build or flash firmware.
 
 ## Start the dashboard
 
-1. Plug the kit into **J1** and run `.\tools\e84.cmd kits` from the repo root. Note the COM port and full probe serial. Close the serial monitor and any active debugger for this kit.
-2. Run `.\tools\e84.cmd dashboard`. Open the printed local URL if a tab does not open. Select the firmware profile and the board by its COM port and serial suffix.
-3. Connect at **115200**. In **Sensor dashboard**, move the board and look for changes in the accelerometer. In **Wi-Fi Scan** or **BLE Find Me**, look for their startup or activity messages. Press the kit's reset button SW2 if you missed startup.
-4. Click **Disconnect** when finished. Stop the server with Ctrl+C in its terminal. One client can own a COM port at a time. When testing multiple kits, use a different port for each session and label them by their serials.
+From the checkout root, use Python 3.11 or newer. On Windows, run the first two commands once. If [Hello World](first-hour.md) already created the virtual environment, go straight to the launch command.
 
-If no port appears, check J1, run `kits`, and click **Refresh ports**. Use `dashboard --port 8485` if the default port is busy. The board selector uses the local launcher. The **Browser serial picker** is an alternative in Chrome or Edge. Web Bluetooth also needs a supported browser and an enabled Bluetooth adapter.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r tools/requirements.txt
+.\.venv\Scripts\python.exe tools/e84.py dashboard --no-browser
+```
+
+Open [the local dashboard](http://127.0.0.1:8484/dashboard.html) in Helium, Chrome, Edge, or your preferred browser. Omit `--no-browser` if you want Python to open the system's default browser. With the requirements installed in your active interpreter, `python tools/e84.py dashboard` works directly. On macOS or Linux the equivalent virtual environment interpreter is `./.venv/bin/python`. The build and flashing recipes in this workshop are tested on Windows.
+
+1. Use **Demo data** to try the sensor tabs with simulated values. The connection indicator reads **Simulated** and the hardware controls stay disabled.
+2. For live readings, plug the kit into **J1**. Close any serial monitor holding its port. Run `.\.venv\Scripts\python.exe tools/e84.py kits` if you need the COM port or full probe serial.
+3. Select the profile for the firmware already on the board. Select the COM port and click **Connect** at **115200** baud. For stock apps that emit output on boot, press SW2 after connecting.
+4. Click **Disconnect** before switching apps or opening a serial terminal. Stop the foreground Python server with Ctrl+C when finished.
+
+If no port appears, check the J1 cable and click **Refresh**. If 8484 is taken, add `--port 8485` and open the printed address. After updating the checkout, stop any older Python dashboard process, rerun the launch command, and refresh the browser so it loads the new chart files. Apache ECharts is included in the checkout and runs offline. The loopback server talks to KitProg3 with pyserial. The **Browser serial picker** is an alternative on compatible browsers. The BLE controls also require an enabled Bluetooth adapter and browser support for Web Bluetooth.
 
 ## Sensor dashboard firmware
 
@@ -19,45 +29,58 @@ With the lab source available locally, use the full probe serial from `kits` and
 
 ```powershell
 $kit = 'FULL_PROBE_SERIAL'
-.\tools\e84.cmd restore -k $kit --check-only
-.\tools\e84.cmd build e84-dashboard
-.\tools\e84.cmd flash e84-dashboard -k $kit
-.\tools\e84.cmd cmd workbench -k $kit
-.\tools\e84.cmd dashboard
+.\.venv\Scripts\python.exe tools/e84.py restore -k $kit --check-only
+.\.venv\Scripts\python.exe tools/e84.py build e84-dashboard
+.\.venv\Scripts\python.exe tools/e84.py flash e84-dashboard -k $kit
+.\.venv\Scripts\python.exe tools/e84.py cmd workbench -k $kit
+.\.venv\Scripts\python.exe tools/e84.py dashboard
 ```
 
 If the backup is missing, follow the [backup guidance](debug-and-recover.md) before flashing. A fresh boot of the sensor image reports protocol `1`, zero stream period, and radar disabled.
 
 | Try this | What the dashboard shows or changes |
 |---|---|
-| Tilt or spin the kit | BMI270 acceleration in m/s² and rotation rate in °/s, with live plots. |
-| Check the environment | SHT40 temperature and humidity, DPS368 pressure and pressure-derived altitude. The temperature follows the powered board and the altitude is an estimate. |
-| Rotate the kit through different orientations | BMM350 field vector, magnitude, sensor temperature and experimental heading. Start calibration, rotate about all axes, and finish. The calibration is held in RAM. Heading alignment still needs a physical reference check. |
-| Clap, speak or whistle | Both PDM microphone levels and peak level in dBFS. The zero-crossing number is a rough pitch estimate. These are features computed from audio, with no raw audio in the dashboard capture. |
-| Start radar and move a hand through its field of view | Frame status, motion presence, estimated range and range bins. You can set threshold and hold time. This is the presence preset. Gesture classification is a separate example. Stop radar when finished. |
-| Try the button and LEDs | Watch SW1 change state. Toggle the two user LEDs or choose one of the eight RGB combinations. |
-| Inspect the sensor bus | **Scan I²C** should find `0x18`, `0x44`, `0x68`, `0x77` on the stock bus. With address `68`, register `00` and `1` byte, **Read register** should return `24` (hex BMI270 chip ID). The BMM350 is on I3C and has its own status. |
-| Capture a short session | Choose a stream group and rate. Use **Pause stream** or **Sample once**. The other plots hold their last values when you choose a narrower group. **Start recording** buffers up to 12,000 selected samples, then **Export JSONL** saves them with host timestamps. |
+| **Overview** | Six current readings, recent acceleration, the latest radar motion profile, and stream health. A held status means that group is no longer receiving samples. |
+| **Motion** | BMI270 roll and pitch gauges accompany all three acceleration and angular-rate traces. Hold the kit steady for gravity-based tilt. The gyroscope reports °/s. |
+| **Temperature & RH** | SHT40 air temperature, relative humidity and the age of the cached reading, each with a current value and its own plot. |
+| **Pressure** | DPS368 pressure and sensor temperature, plus the estimated altitude. Altitude uses standard sea-level pressure and can differ from your actual elevation. |
+| **Compass** | BMM350 magnetic heading, field strength and axis traces, sensor temperature, and calibration flags. Calibration is held in RAM. Check the heading against a physical reference after rotating the board through all axes. |
+| **Audio** | Per-channel RMS and peak levels, their raw dBFS traces, zero-crossing estimate and samples per update. For PCM, use USB media and USB Audio Recorder firmware. |
+| **Radar** | Start or stop acquisition and adjust the SNR threshold and presence hold time. The heatmap relates range to time, and the raw profile and detection traces show the board's numerical output. |
+| **Board I/O** | SW1, both user LEDs and RGB state, controls, and digital plots. Healthy onboard I²C addresses are `0x18`, `0x44`, `0x68` and `0x77`. Read one byte at address `68`, register `00`, to check the BMI270's hex chip ID `24`. |
+| **Data** | Inspect the latest unmodified packet, open a saved JSONL file, and use the UART console. Try `help`, `info`, `workbench` or `read imu`. |
 | Tune throughput | Start at 10 Hz and 115200 baud. Try 1,000,000 or 2,000,000 baud for a faster full stream. Read the actual measured samples/s in the header. A normal disconnect returns the link to 115200. |
 
-The lower console exposes the firmware's text commands. Try `help`, `info`, `workbench` or `read imu`. If the board stops responding after a firmware or link change, disconnect, press SW2 and reopen at 115200. For recovery or capture from an agent, see [host tools](../tools/README.md) and [debugging](debug-and-recover.md).
+Choose **History** for a 10-, 30- or 60-second window. Hover a plot for values, toggle series using its legend, and hold Ctrl while scrolling over a line plot to zoom. **Pause** freezes acquisition and **Sample** requests one reading. Select a narrower stream group to reduce throughput. Missing values are gaps and a sensor read error clears its current reading.
+
+**Record** buffers up to 12,000 telemetry and radar-profile records. **Export** saves the original values with a host timestamp and record type. To inspect a saved capture, disconnect, go to **Data**, and select the JSONL file. The charts open at the end of the capture. If the board stops responding after a firmware or link change, disconnect, press SW2 and reopen at 115200. See [host tools](../tools/README.md) and [debugging](debug-and-recover.md).
+
+### Reading the radar view
+
+Start with **Motion** and **Near · 8 m**. Place the kit on a desk and move your hand at different distances. Switch **View** to compare three perspectives.
+
+- **Waterfall** shows distance across the screen and time vertically. New profiles appear at the bottom. Look for bright ridges, and hover for the range, time offset, relative dB and native amplitude. Blank rows mark gaps.
+- **Distance rings** show the strongest return in each radial band around the board. An outlined band contains the reported peak while the firmware holds presence. The ring has no bearing information.
+- **Peak path** shows how the strongest motion peak moves nearer or farther. This uses the selected **All sensors** or **Radar** telemetry stream. The peak can jump between objects. Dots mark firmware presence, which can persist after an initial trigger.
+
+**Reflections** shows non-motion-subtracted returns. **Full range** adds the far bins and includes the zero-distance DC value in the raw profile. Waterfall color uses a reference for the displayed layer and history window. Ring color uses a reference for the latest profile. In both, the strongest included amplitude is 0 dB. Motion SNR is a ratio. A circular gesture at constant distance can stay in one ring, while a gesture that moves toward or away from the kit may trace out a changing range. To see model labels for gestures, use the separately flashed **Radar gestures** profile below. A room position or depth image would require additional measurements.
 
 ## Stock Wi-Fi and Bluetooth labs
 
 Disconnect the dashboard and switch apps using the same backed-up serial. Create each app only once. In the lab workspace the apps are already saved as `20-wifi-scan` and `21-ble-findme`.
 
 ```powershell
-.\tools\e84.cmd new mtb-example-psoc-edge-wifi-scan 20-wifi-scan
-.\tools\e84.cmd build 20-wifi-scan
-.\tools\e84.cmd flash 20-wifi-scan -k $kit
+.\.venv\Scripts\python.exe tools/e84.py new mtb-example-psoc-edge-wifi-scan 20-wifi-scan
+.\.venv\Scripts\python.exe tools/e84.py build 20-wifi-scan
+.\.venv\Scripts\python.exe tools/e84.py flash 20-wifi-scan -k $kit
 ```
 
 Select **Wi-Fi Scan** and connect. The board scans on its own. The table shows the observed SSID, RSSI, channel, BSSID and security. Press SW1 to try the example's filter cycle. The dashboard displays scan results and leaves joining a network to a different application. Keep nearby network details local when sharing captures. [Infineon Wi-Fi Scan example](https://github.com/Infineon/mtb-example-psoc-edge-wifi-scan)
 
 ```powershell
-.\tools\e84.cmd new mtb-example-psoc-edge-btstack-findme 21-ble-findme
-.\tools\e84.cmd build 21-ble-findme
-.\tools\e84.cmd flash 21-ble-findme -k $kit
+.\.venv\Scripts\python.exe tools/e84.py new mtb-example-psoc-edge-btstack-findme 21-ble-findme
+.\.venv\Scripts\python.exe tools/e84.py build 21-ble-findme
+.\.venv\Scripts\python.exe tools/e84.py flash 21-ble-findme -k $kit
 ```
 
 Select **BLE Find Me** and connect serial. **Connect Bluetooth** opens the browser chooser. Select your kit's **Find Me Target**. If more than one demo is advertising nearby, use one at a time or identify the target by the address in UART with a BLE client. Try **Mild alert**, look for `Alert Level = 1` in UART, then click **Clear alert** and look for `Alert Level = 0`. If browser Bluetooth is unavailable, a BLE client can write one byte without response to Alert Level (`0x2A06`) in Immediate Alert (`0x1802`). [Infineon BLE Find Me example](https://github.com/Infineon/mtb-example-psoc-edge-btstack-findme)
@@ -69,9 +92,9 @@ Flash `e84-dashboard` to return to the sensor dashboard or `flash-shell` to retu
 The sensor image's Radar card uses the presence preset. To view gesture labels and model scores from Infineon's CM55 example, disconnect and switch to this app. Run `new` only once. The lab already has a copy called `10-radar-example`.
 
 ```powershell
-.\tools\e84.cmd new mtb-example-psoc-edge-ml-deepcraft-deploy-radar 10-radar-example
-.\tools\e84.cmd build 10-radar-example
-.\tools\e84.cmd flash 10-radar-example -k $kit
+.\.venv\Scripts\python.exe tools/e84.py new mtb-example-psoc-edge-ml-deepcraft-deploy-radar 10-radar-example
+.\.venv\Scripts\python.exe tools/e84.py build 10-radar-example
+.\.venv\Scripts\python.exe tools/e84.py flash 10-radar-example -k $kit
 ```
 
 Select **Radar gestures** at 115200. Look for class scores and a changing output count before testing push and circle at the position shown in the example README. The view reports the model's own scores. Use repeated gestures and idle runs to measure recognition accuracy. [Infineon DEEPCRAFT Deploy Radar](https://github.com/Infineon/mtb-example-psoc-edge-ml-deepcraft-deploy-radar)
@@ -81,6 +104,8 @@ Select **Radar gestures** at 115200. Look for class scores and a changing output
 Create `mtb-example-psoc-edge-ml-profiler` as `22-ml-profiler`. Set `ML_PROFILER_CPU=cm55` and `ML_VALIDATION_SOURCE=local` in that app's `common.mk`. Build and flash with the same `build` and `flash -k $kit` commands used for the radio labs. Select **ML profiler**, connect and press SW2. The example runs its supplied regression data and reports CPU and NPU cycles, clocks and the regression result. The dashboard converts cycles to time using each processor's clock. Streaming validation through Infineon's ML Configurator uses its own protocol and port session. [Infineon ML Profiler](https://github.com/Infineon/mtb-example-psoc-edge-ml-profiler)
 
 ## Other board and MCU features
+
+Select **USB media** to inspect a USB camera plugged into the computer or an audio input that your OS sees. For the kit's microphone PCM, flash **USB Audio Recorder**, attach J2 to the computer, and choose the kit's audio input. Click **Start audio** to see the live waveform and frequency spectrum. Choose a camera and click **Start video** to get its feed and format. Device names can become visible after browser permission is granted. Stop the input when finished. Switching profiles also releases the media devices. The camera attached to the board's J2 as a USB host accessory uses Infineon's separate UART viewer linked below.
 
 **Other labs / UART** shows logs at the example's baud and can send text if the app accepts commands. Flash the selected example separately and use the output path listed below. The accessory and accelerator paths are candidates for their own bench tests.
 

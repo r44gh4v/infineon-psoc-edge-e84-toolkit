@@ -4,114 +4,88 @@
 <meta charset="utf-8">
 <title>E84 Board Dashboard</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-  :root { --bg:#0e1116; --panel:#161b22; --line:#262d36; --fg:#e6edf3; --dim:#8b949e; --acc:#3fb950; --warn:#d29922; --err:#f85149;
-          --x:#ff6b6b; --y:#51cf66; --z:#4dabf7; }
-  * { box-sizing:border-box }
-  body { margin:0; font:14px/1.4 system-ui, Segoe UI, sans-serif; background:var(--bg); color:var(--fg) }
-  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:12px 18px; border-bottom:1px solid var(--line) }
-  header h1 { font-size:16px; margin:0 12px 0 0; font-weight:600 }
-  .dot { width:10px; height:10px; border-radius:50%; background:var(--err) } .dot.on { background:var(--acc) }
-  button, select, input { font:inherit; color:var(--fg); background:#21262d; border:1px solid var(--line); border-radius:6px; padding:6px 10px }
-  button { cursor:pointer } button:hover { border-color:#3d444d } button.primary { background:#17632e; border-color:#2ea043 }
-  button.on { outline:2px solid currentColor }
-  a { color:var(--z) }
-  main { display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap:14px; padding:14px 18px }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px }
-  .card h2 { margin:0 0 8px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); font-weight:600 }
-  .big { font-size:28px; font-variant-numeric:tabular-nums; font-weight:600 } .unit { color:var(--dim); font-size:14px; margin-left:4px }
-  .row { display:flex; gap:18px; flex-wrap:wrap; align-items:baseline }
-  canvas { width:100%; height:140px; display:block }
-  .legend span { margin-right:10px; font-size:12px } .legend i { display:inline-block; width:10px; height:3px; margin-right:4px; vertical-align:middle }
-  #log { height:180px; overflow:auto; font:12px/1.35 ui-monospace, Consolas, monospace; background:#0b0e13; border:1px solid var(--line); border-radius:6px; padding:8px; white-space:pre-wrap }
-  .btns { display:flex; gap:8px; flex-wrap:wrap }
-  .sw { width:34px; height:34px; border-radius:50%; border:2px solid var(--line); padding:0 }
-  #btnState { padding:2px 8px; border-radius:10px; background:#21262d; font-size:12px }
-  #btnState.pressed { background:var(--warn); color:#000 }
-  .hint { color:var(--dim); font-size:12px }
-  [hidden] { display:none !important }
-  button:disabled { opacity:.55; cursor:default }
-  button.primary:disabled { color:var(--dim); background:#21262d; border-color:var(--line); opacity:1 }
-  .wide { grid-column:1/-1 }
-  .controls { margin-top:10px }
-  .table-wrap { overflow:auto }
-  table { border-collapse:collapse; width:100%; text-align:left }
-  th, td { border-bottom:1px solid var(--line); padding:6px }
-  input[type=number] { width:7em }
-</style>
+<link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
-<header>
-  <div class="dot" id="dot"></div>
-  <h1>PSOC&nbsp;Edge E84 AI Kit</h1>
-  <label>Firmware <select id="mode"><option value="shell">Sensor dashboard</option><option value="wifi">Wi-Fi Scan</option><option value="ble">BLE Find Me</option><option value="gesture">Radar gestures</option><option value="ml">ML profiler</option><option value="console">Other labs / UART</option></select></label>
-  <label class="hint">Board <select id="board"><option value="">Browser serial picker</option></select></label>
-  <button id="refresh">Refresh ports</button>
-  <button class="primary" id="connect">Connect</button>
-  <label class="hint" data-profile="shell">Rate <select id="rate" data-shell-action><option>5</option><option selected>10</option><option>20</option><option>50</option><option>100</option></select> Hz</label>
-  <label class="hint" data-profile="shell">Link <select id="baud" data-shell-action><option selected>115200</option><option>1000000</option><option>2000000</option></select> baud</label>
-  <span class="hint" id="lps"></span>
-  <span class="hint" id="fw">firmware: e84-shell expected</span>
+<a href="#main" class="skip-link">Skip to dashboard</a>
+<header class="connection-bar">
+  <div class="identity"><h1>E84 Workbench</h1></div>
+  <div class="connection-controls">
+  <label>Profile <select id="mode"><option value="shell">Sensor dashboard</option><option value="wifi">Wi-Fi Scan</option><option value="ble">BLE Find Me</option><option value="gesture">Radar gestures</option><option value="ml">ML profiler</option><option value="media">USB media</option><option value="console">Other labs / UART</option></select></label>
+  <label class="serial-control">Board <select id="board"><option value="">Browser serial picker</option></select></label>
+  <button class="serial-control" id="refresh" title="Refresh serial ports">Refresh</button>
+  <button class="primary serial-control" id="connect">Connect</button>
+  <label data-profile="shell">Rate (Hz) <select id="rate" data-shell-action><option>5</option><option selected>10</option><option>20</option><option>50</option><option>100</option></select></label>
+  <label data-profile="shell">Link (baud) <select id="baud" data-shell-action><option selected>115200</option><option>1000000</option><option>2000000</option></select></label>
+  </div>
+  <div class="connection-state"><span class="dot" id="dot"></span><span id="connectionLabel" role="status">Disconnected</span></div>
+  <a class="button-link" href="#setup" id="setupLink">Setup</a>
 </header>
-
-<main>
-  <section class="card wide" data-profile="shell">
-    <h2>Acquisition</h2>
+<main class="workbench" id="main">
+ <div class="page-head">
+  <div><h2 id="profileTitle" class="sr-only">Sensor dashboard</h2><p id="fw">Connect a board or load demo data.</p><p id="connectionError" role="alert" hidden></p></div>
+  <span id="lps" class="telemetry-label"></span>
+ </div>
+   <section class="card wide acquisition" data-profile="shell" aria-label="Acquisition settings">
     <div class="btns">
       <label>Stream <select id="group" data-shell-action><option value="all">All sensors</option><option value="imu">Motion</option><option value="env">Environment</option><option value="mic">Microphones</option><option value="compass">Compass and motion</option><option value="radar">Radar</option><option value="io">Button and LEDs</option></select></label>
-      <button id="streamToggle" data-shell-action>Pause stream</button>
-      <button id="sampleOnce" data-shell-action>Sample once</button>
-      <button id="record" data-shell-action>Start recording</button>
-      <button id="export" disabled>Export JSONL</button>
+      <button id="streamToggle" data-shell-action>Pause</button>
+      <button id="sampleOnce" data-shell-action>Sample</button>
+      <button id="record" data-shell-action>Record</button>
+      <button id="export" disabled>Export</button>
+      <label>History <select id="historyWindow"><option value="10">10 s</option><option value="30" selected>30 s</option><option value="60">60 s</option></select></label>
+      <button id="preview">Demo data</button>
       <span id="recordStatus" class="hint" role="status"></span>
     </div>
     <p id="panelError" class="hint" role="status" hidden></p>
   </section>
-  <section class="card">
-    <h2>Environment</h2>
-    <div class="row">
-      <div><div class="big" id="temp">–</div><span class="hint">°C (SHT40)</span></div>
-      <div><div class="big" id="rh">–</div><span class="hint">% RH</span></div>
-      <div><div class="big" id="press">–</div><span class="hint">hPa (DPS368)</span></div>
-      <div><div class="big" id="alt">–</div><span class="hint">m altitude (ISA)</span></div>
+ <nav class="tabs" data-profile="shell" role="tablist" aria-label="Sensor views"><button id="tab-overview" role="tab" aria-controls="view-overview" aria-selected="true" tabindex="0" data-open-view="overview">Overview</button><button id="tab-motion" role="tab" aria-controls="view-motion" aria-selected="false" tabindex="-1" data-open-view="motion">Motion</button><button id="tab-radar" role="tab" aria-controls="view-radar" aria-selected="false" tabindex="-1" data-open-view="radar">Radar</button><button id="tab-climate" role="tab" aria-controls="view-climate" aria-selected="false" tabindex="-1" data-open-view="climate">Temperature &amp; RH</button><button id="tab-pressure" role="tab" aria-controls="view-pressure" aria-selected="false" tabindex="-1" data-open-view="pressure">Pressure</button><button id="tab-compass" role="tab" aria-controls="view-compass" aria-selected="false" tabindex="-1" data-open-view="compass">Compass</button><button id="tab-audio" role="tab" aria-controls="view-audio" aria-selected="false" tabindex="-1" data-open-view="audio">Audio</button><button id="tab-board" role="tab" aria-controls="view-board" aria-selected="false" tabindex="-1" data-open-view="board">Board I/O</button><button id="tab-data" role="tab" aria-controls="view-data" aria-selected="false" tabindex="-1" data-open-view="data">Data</button></nav>
+ <div data-profile="shell">
+ <section id="view-overview" class="workbench-view" data-view-panel="overview" role="tabpanel" aria-labelledby="tab-overview">
+ <div class="overview-metrics">
+  <div class="metric blue"><span>Acceleration</span><strong id="ovMotion">—</strong><small>m/s²</small></div>
+  <div class="metric teal"><span>Temperature</span><strong id="ovTemperature">—</strong><small>°C</small></div>
+  <div class="metric blue"><span>Magnetic heading</span><strong id="ovHeading">—</strong><small>°</small></div>
+  <div class="metric teal"><span>Microphone peak</span><strong id="ovSound">—</strong><small>dBFS</small></div>
+  <div class="metric amber"><span>Radar</span><strong id="ovRadar">—</strong></div>
+  <div class="metric teal"><span>Pressure</span><strong id="ovPressure">—</strong><small>hPa</small></div>
+ </div>
+ <div class="split overview-workspace">
+  <article class="card"><header class="card-header"><div><h3>Motion history</h3><p>Live accelerometer axes in m/s²</p></div><button data-open-view="motion" type="button">Motion details</button></header>
+    <div id="overviewMotion" class="chart-stage overview-chart" role="img" aria-label="Recent acceleration X, Y, and Z"></div>
+  </article>
+  <article class="card"><header class="card-header"><div><h3>Radar range profile</h3><p>Latest motion amplitude by distance</p></div><button data-open-view="radar" type="button">Radar details</button></header>
+    <div id="overviewRadar" class="chart-stage overview-chart" role="img" aria-label="Latest radar motion amplitude by distance"></div>
+  </article>
+ </div>
+ <article class="card health-strip"><h3>Stream health</h3><div id="streamHealth">Waiting for data.</div><div id="sampleCoverage" class="coverage" aria-label="Sensor group update status"></div></article>
+</section>
+ <section id="view-motion" class="workbench-view" data-view-panel="motion" role="tabpanel" aria-labelledby="tab-motion" hidden>
+  <div class="split detail">
+   <article class="card" id="motion"><header class="card-header"><div><h3>Board tilt</h3><p>BMI270 · estimated from gravity</p></div></header>
+    <div id="motionVisual" class="chart-stage instrument-chart" role="img" aria-label="Roll and pitch gauges"></div>
+    <p class="hint">Hold the board steady for tilt. Acceleration from movement changes the estimate. Gyroscope values are rates.</p>
+    <div class="axis-readout">
+      <div>Acceleration (m/s²) <span>X <b id="ax">—</b></span><span>Y <b id="ay">—</b></span><span>Z <b id="az">—</b></span></div>
+      <div>Gyroscope (°/s) <span>X <b id="gx">—</b></span><span>Y <b id="gy">—</b></span><span>Z <b id="gz">—</b></span></div>
     </div>
-    <canvas id="cPress"></canvas>
-    <div class="hint">Pressure (relative). Lift the board 1 m and watch it move ≈0.12 hPa.</div>
-  </section>
-
-  <section class="card">
-    <h2>Accelerometer <span class="hint">m/s²</span></h2>
-    <canvas id="cAcc"></canvas>
-    <div class="legend"><span><i style="background:var(--x)"></i>x <b id="ax"></b></span><span><i style="background:var(--y)"></i>y <b id="ay"></b></span><span><i style="background:var(--z)"></i>z <b id="az"></b></span></div>
-  </section>
-
-  <section class="card">
-    <h2>Gyroscope <span class="hint">°/s</span></h2>
-    <canvas id="cGyr"></canvas>
-    <div class="legend"><span><i style="background:var(--x)"></i>x <b id="gx"></b></span><span><i style="background:var(--y)"></i>y <b id="gy"></b></span><span><i style="background:var(--z)"></i>z <b id="gz"></b></span></div>
-  </section>
-
-  <section class="card">
-    <h2>Sound <span class="hint">2 PDM mics, 16 kHz</span></h2>
-    <div class="row">
-      <div><div class="big" id="micdb">–</div><span class="hint">dBFS level</span></div>
-      <div><div class="big" id="micpk">–</div><span class="hint">dBFS peak</span></div>
-      <div><div class="big" id="miczc">–</div><span class="hint">Hz (zero-crossing pitch estimate)</span></div>
-    </div>
-    <canvas id="cMic"></canvas>
-    <div class="legend">Channel 0 <b id="mic0">–</b> dBFS · Channel 1 <b id="mic1">–</b> dBFS</div>
-    <div class="legend"><span><i style="background:var(--x)"></i>left mic</span><span><i style="background:var(--z)"></i>right mic</span><span class="hint">Clap or whistle near the board.</span></div>
-  </section>
-
-  <section class="card">
-    <h2>Radar <span class="hint">BGT60TR13C 60 GHz · presence preset</span></h2>
-    <div class="row">
-      <div><div class="big" id="rpres">–</div><span class="hint">presence</span></div>
-      <div><div class="big" id="rrange">–</div><span class="hint">m to the moving target</span></div>
-      <div><div class="big" id="rsnr">–</div><span class="hint">motion SNR</span></div>
-    </div>
-    <canvas id="cRadar"></canvas>
-    <div class="hint">Range profile, updated every second (0 m on the left; grey = static reflections, green = motion).</div>
+   </article>
+   <article class="card"><header class="card-header"><h3>Sensor traces</h3></header><div class="raw-charts" data-charts="motion"></div></article>
+  </div>
+</section>
+ <section id="view-radar" class="workbench-view" data-view-panel="radar" role="tabpanel" aria-labelledby="tab-radar" hidden>
+ <div class="split radar-layout">
+  <article class="card">
+   <header class="card-header"><div><h3 id="radarViewTitle">Range history</h3><p>BGT60TR13C · distance from the board</p></div><div class="btns">
+      <label>View <select id="radarView"><option value="history">Waterfall</option><option value="rings">Distance rings</option><option value="path">Peak path</option></select></label>
+      <label>Layer <select id="radarLayer"><option value="motion">Motion</option><option value="static">Reflections</option></select></label>
+      <label>Range <select id="radarZoom"><option value="8">Near · 8 m</option><option value="full">Full range</option></select></label></div></header>
+   <div id="radarGrid" class="chart-stage waterfall" role="img" aria-label="Distance from radar by time"></div>
+   <p class="hint" id="radarScale">Brighter cells are stronger returns. Hover for the range, time and native amplitude.</p>
+  </article>
+  <div class="radar-side">
+  <article class="card"><header class="card-header"><div><h3>Detection</h3><p>Current firmware report</p></div></header>
+    <div class="metric-list"><div class="metric"><span>Presence</span><strong id="rpres">—</strong></div><div class="metric"><span>Strongest peak</span><strong id="rrange">—</strong><small>m</small></div><div class="metric"><span>Motion SNR</span><strong id="rsnr">—</strong><small>×</small></div></div>
     <div class="btns controls">
       <button id="radarOn" data-shell-action>Start radar</button>
       <button id="radarOff" data-shell-action>Stop radar</button>
@@ -121,17 +95,36 @@
       <button id="radarApply" data-shell-action>Apply</button>
     </div>
     <p class="hint" id="radarDetails" role="status">Radar starts off after boot.</p>
-  </section>
 
-  <section class="card">
-    <h2>Compass <span class="hint">BMM350 magnetometer · I3C</span></h2>
-    <div class="row">
-      <div><div class="big" id="mhead">–</div><span class="hint">° heading <span id="mtilt"></span></span></div>
-      <div><div class="big" id="mabs">–</div><span class="hint">µT |m|</span></div>
-      <div><div class="big" id="mtemp">–</div><span class="hint">°C sensor</span></div>
-    </div>
-    <div class="legend"><span><i style="background:var(--x)"></i>x <b id="mx"></b></span><span><i style="background:var(--y)"></i>y <b id="my"></b></span><span><i style="background:var(--z)"></i>z <b id="mz"></b></span></div>
-    <p class="hint">Rotate the board slowly through all axes during calibration. Heading is experimental.</p>
+    <p class="hint">The sensor profile reports distance. Direction and position across the room are unavailable.</p>
+  </article>
+  <article class="card"><header class="card-header"><div><h3>Latest range profile</h3><p>Amplitude in firmware units. Toggle a trace using the legend.</p></div></header>
+    <div id="cRadar" class="chart-stage detail-chart" role="img" aria-label="Latest unscaled static and motion bins"></div>
+  </article>
+  </div>
+ </div>
+ <article class="card below"><header class="card-header"><h3>Detection history</h3></header><div class="raw-charts radar-traces" data-charts="radar"></div></article>
+</section>
+ <section id="view-climate" class="workbench-view" data-view-panel="climate" role="tabpanel" aria-labelledby="tab-climate" hidden>
+  <div class="environment-grid">
+   <article class="card"><header class="card-header"><div><h3>Temperature</h3><p>SHT40</p></div><div class="metric compact"><strong id="temp">—</strong><small>°C</small></div></header><div class="raw-charts" data-charts="temperature"></div></article>
+   <article class="card"><header class="card-header"><div><h3>Humidity</h3><p>SHT40</p></div><div class="metric compact"><strong id="rh">—</strong><small>% RH</small></div></header><div class="raw-charts" data-charts="humidity"></div></article>
+   <article class="card"><header class="card-header"><div><h3>Humidity sample age</h3><p>Firmware cache age</p></div><div class="metric compact"><strong id="rhAge">—</strong><small>ms</small></div></header><div class="raw-charts" data-charts="age"></div></article>
+  </div>
+ </section>
+ <section id="view-pressure" class="workbench-view" data-view-panel="pressure" role="tabpanel" aria-labelledby="tab-pressure" hidden>
+  <div class="environment-grid">
+   <article class="card"><header class="card-header"><div><h3>Pressure</h3><p>DPS368</p></div><div class="metric compact"><strong id="press">—</strong><small>hPa</small></div></header><div class="raw-charts" data-charts="pressure"></div></article>
+   <article class="card"><header class="card-header"><div><h3>ISA altitude</h3><p>Estimated from pressure</p></div><div class="metric compact"><strong id="alt">—</strong><small>m</small></div></header><div class="raw-charts" data-charts="altitude"></div></article>
+   <article class="card"><header class="card-header"><div><h3>Barometer temperature</h3><p>DPS368</p></div><div class="metric compact"><strong id="pressTemp">—</strong><small>°C</small></div></header><div class="raw-charts" data-charts="barometerTemp"></div></article>
+  </div>
+ </section>
+ <section id="view-compass" class="workbench-view" data-view-panel="compass" role="tabpanel" aria-labelledby="tab-compass" hidden>
+ <div class="split detail"><article class="card"><header class="card-header"><div><h3>Magnetic heading</h3><p>BMM350 · use a physical reference to verify north</p></div></header>
+  <div id="compassVisual" class="chart-stage instrument-chart" role="img" aria-label="Magnetic compass direction"></div>
+  <div class="metric-list"><div class="metric "><span>Heading</span><strong id="mhead">—</strong><small>°</small></div> <div class="metric "><span>Field strength</span><strong id="mabs">—</strong><small>µT</small></div> <div class="metric "><span>Sensor temperature</span><strong id="mtemp">—</strong><small>°C</small></div></div>
+  <div class="axis-readout">X <b id="mx">—</b> Y <b id="my">—</b> Z <b id="mz">—</b> µT <span id="mtilt"></span></div>
+  <p class="hint">Rotate the board slowly through all axes during calibration. Heading is experimental.</p>
     <div class="btns">
       <button id="magStatus" data-shell-action>Compass status</button>
       <button id="magStart" data-shell-action>Start calibration</button>
@@ -139,25 +132,30 @@
       <button id="magClear" data-shell-action>Clear calibration</button>
     </div>
     <p id="magDetails" class="hint" role="status"></p>
-  </section>
-
-  <section class="card">
-    <h2>Controls</h2>
-    <div class="btns" style="margin-bottom:10px">
-      <button id="led1" data-shell-action style="color:#3fb950">LED1 green</button>
-      <button id="led2" data-shell-action style="color:#4dabf7">LED2 blue</button>
-      <span class="hint" style="align-self:center">User button SW1: <span id="btnState">released</span></span>
-    </div>
-    <div class="btns" id="rgb"></div>
-    <p class="hint">RGB LED colour (8 on/off combinations).</p>
-  </section>
-  <section class="card" data-profile="shell">
+  </article><article class="card"><header class="card-header"><h3>Magnetic field traces</h3></header><div class="raw-charts" data-charts="compass"></div></article></div>
+</section>
+ <section id="view-audio" class="workbench-view" data-view-panel="audio" role="tabpanel" aria-labelledby="tab-audio" hidden>
+ <div class="split detail"><article class="card"><header class="card-header"><div><h3>Microphone levels</h3><p>PDM channels 0 and 1 · 16 kHz sampling</p></div></header>
+  <div id="micVisual" class="chart-stage instrument-chart" role="img" aria-label="RMS and peak levels by microphone channel"></div>
+  <div class="metric-list"><div class="metric "><span>Channel 0 RMS</span><strong id="mic0">—</strong><small>dBFS</small></div> <div class="metric "><span>Channel 1 RMS</span><strong id="mic1">—</strong><small>dBFS</small></div> <div class="metric "><span>Highest RMS</span><strong id="micdb">—</strong><small>dBFS</small></div> <div class="metric "><span>Highest peak</span><strong id="micpk">—</strong><small>dBFS</small></div> <div class="metric "><span>Zero-crossing estimate</span><strong id="miczc">—</strong><small>Hz</small></div></div>
+  <p class="hint">The shell sends level statistics. The USB Media profile can show PCM when a USB audio source is available.</p></article>
+  <article class="card"><header class="card-header"><h3>Audio statistics</h3></header><div class="raw-charts" data-charts="audio"></div></article></div>
+</section>
+ <section id="view-board" class="workbench-view" data-view-panel="board" role="tabpanel" aria-labelledby="tab-board" hidden>
+ <div class="split detail">
+  <article class="card"><header class="card-header"><h3>Board I/O</h3></header>
+   <div class="io-status"><span><i id="lamp1"></i>LED 1</span><span><i id="lamp2"></i>LED 2</span><span><i id="lampRgb"></i>RGB</span><span><i id="lampButton"></i>SW1 <b id="btnState">—</b></span></div>
+   <div class="btns"><button id="led1" data-shell-action>Toggle LED 1</button><button id="led2" data-shell-action>Toggle LED 2</button><div class="btns" id="rgb"></div></div>
+   <div class="raw-charts" data-charts="io"></div>
+  </article>
+    <section class="card" data-profile="shell" id="boardDiag">
     <h2>Board diagnostics</h2>
     <div class="btns">
       <button id="boardInfo" data-shell-action>Refresh status</button>
       <button id="scanI2c" data-shell-action>Scan I²C</button>
     </div>
     <p id="i2cResults" class="hint" role="status"></p>
+    <div class="bus-map" id="busMap" aria-label="On-board I²C devices"></div>
     <div class="btns">
       <label>Address (hex) <input id="i2cAddress" size="5" value="68" maxlength="4"></label>
       <label>Register (hex) <input id="i2cRegister" size="5" value="00" maxlength="4"></label>
@@ -167,10 +165,14 @@
     <p class="hint" id="registerResults" role="status"></p>
     <p id="boardDetails" class="hint"></p>
   </section>
-  <section class="card wide" data-profile="wifi" hidden>
+ </div>
+</section>
+ </div>
+   <section class="card wide" data-profile="wifi" hidden>
     <h2>Wi-Fi Scan</h2>
     <p>Use Infineon's Wi-Fi Scan firmware. It scans automatically. SW1 cycles through its filters.</p>
     <p id="wifiStatus" role="status">Waiting for scan output.</p>
+    <h3>Signal by channel <span class="hint">dBm · green 2.4 GHz · violet 5 GHz</span></h3><div id="wifiPlot" class="demo-chart" aria-label="Wi-Fi channel versus access point signal" role="img"></div>
     <div class="table-wrap"><table>
       <thead><tr><th>Network</th><th>Signal (dBm)</th><th>Channel</th><th>BSSID</th><th>Security</th></tr></thead>
       <tbody id="wifiRows"></tbody>
@@ -188,23 +190,46 @@
       <button data-alert="2" disabled>High alert</button>
     </div>
     <p id="bleGattStatus" role="status"></p>
+    <h3>Confirmed alert levels</h3><div id="blePlot" class="demo-chart" aria-label="Bluetooth Immediate Alert Level event history" role="img"></div>
   </section>
   <section class="card wide" data-profile="gesture" hidden>
     <h2>Radar gestures <span class="hint">DEEPCRAFT Radar Model</span></h2>
     <p>Use Infineon's DEEPCRAFT Deploy Radar firmware. Follow its README for hand position and push or circle gestures.</p>
     <div class="big" id="gestureLabel">–</div>
     <p class="hint" id="gestureStatus">Waiting for model output.</p>
+    <div id="gesturePlot" class="demo-chart" aria-label="Current classifier scores by class" role="img"></div>
+    <div id="gestureHistory" class="raw-charts"></div>
     <table><thead><tr><th>Class</th><th>Model score</th></tr></thead><tbody id="gestureScores"></tbody></table>
   </section>
   <section class="card wide" data-profile="ml" hidden>
     <h2>ML profiler <span class="hint">CM55 + Ethos-U55</span></h2>
     <p>Use Infineon's ML Profiler with local regression data. Connect at 115200 and press SW2 to run the profile.</p>
+    <div id="profilerPlot" class="demo-chart" aria-label="CPU and NPU inference time by processor" role="img"></div>
     <table>
       <thead><tr><th>Processor</th><th>Average cycles</th><th>Peak cycles</th><th>Clock (MHz)</th><th>Average time (µs)</th></tr></thead>
       <tbody><tr id="mlCpu"><th scope="row">CPU</th><td>–</td><td>–</td><td>–</td><td>–</td></tr>
       <tr id="mlNpu"><th scope="row">NPU</th><td>–</td><td>–</td><td>–</td><td>–</td></tr></tbody>
     </table>
     <p id="mlStatus" role="status">Waiting for profiler output.</p>
+  </section>
+  <section class="card wide" data-profile="media" hidden>
+    <h2>USB media</h2>
+    <p class="hint">Use devices recognized by your computer. For a camera attached to the kit's J2, use the <a href="https://github.com/Infineon/mtb-example-psoc-edge-ml-face-id/blob/master/docs/web_streaming.md">board-hosted camera example</a>.</p>
+    <div class="btns controls"><button id="mediaRefresh">Refresh devices</button></div>
+    <div class="media-grid">
+      <div class="chart">
+        <h3>Camera</h3>
+        <div class="btns"><label>Device <select id="cameraDevice"></select></label><button id="cameraToggle">Start video</button></div>
+        <div class="video-frame"><video id="cameraVideo" autoplay playsinline muted hidden aria-label="Live USB camera preview"></video><p id="cameraState" role="status">Camera stopped.</p></div>
+      </div>
+      <div class="chart">
+        <h3>Audio input</h3>
+        <div class="btns"><label>Device <select id="audioDevice"></select></label><button id="audioToggle">Start audio</button></div>
+        <p id="audioState" class="hint" role="status">Audio stopped.</p>
+        <h3>PCM waveform</h3><div id="pcmWave" aria-label="Live PCM waveform" role="img"></div>
+        <h3>Frequency spectrum</h3><div id="pcmSpectrum" aria-label="Live audio spectrum" role="img"></div>
+      </div>
+    </div>
   </section>
   <section class="card wide" data-profile="console" hidden>
     <h2>Other labs</h2>
@@ -217,24 +242,36 @@
       <li><a href="https://github.com/Infineon/mtb-example-psoc-edge-ml-profiler">NPU model profiler</a> (view timing logs here)</li>
     </ul>
   </section>
-  <section class="card wide">
-    <h2>Console</h2>
-    <div class="btns">
-      <input id="cmd" aria-label="Serial command" placeholder="help · info · i2cscan · read all · i2cr 77 0d 1" style="flex:1">
-      <button id="send">Send</button>
-    </div>
-    <div id="log" style="margin-top:8px"></div>
-  </section>
+ <section id="view-data" class="workbench-view" data-view-panel="data" role="tabpanel" aria-labelledby="tab-data" hidden>
+ <div class="split detail">
+  <article class="card" data-profile="shell"><header class="card-header"><div><h3>Latest telemetry</h3><p>Original board packet</p></div><button id="copyPacket" disabled>Copy JSON</button></header>
+    <p id="copyStatus" class="hint" role="status"></p><pre id="packet">Waiting for telemetry.</pre>
+    <label class="file-label">Inspect a saved JSONL capture <input type="file" id="captureFile" accept=".jsonl,.ndjson,application/x-ndjson"></label>
+    <p class="hint" id="replayStatus" role="status"></p>
+  </article>
+  <article class="card"><header class="card-header"><div><h3>Serial console</h3><p>Shell commands and raw UART replies</p></div></header>
+    <div class="btns command"><input id="cmd" aria-label="Serial command" placeholder="help · info · read all"><button id="send">Send</button></div>
+    <div id="log" tabindex="0" aria-label="Serial output"></div>
+  </article>
+ </div>
+</section>
+   <details class="card wide setup-area" id="setup">
+    <summary>Setup and troubleshooting</summary>
+    <ol>
+      <li>From the workshop root, run <code>python -m venv .venv</code> and <code>.\.venv\Scripts\python.exe -m pip install -r tools/requirements.txt</code> once.</li>
+      <li>Plug USB into KitProg3 (J1) and close other serial clients. Run <code>.\.venv\Scripts\python.exe tools/e84.py dashboard --no-browser</code>. Open the local URL it prints in your browser.</li>
+      <li>Choose the profile for your firmware and select its port. Start at 115200 baud. Use Demo data to try the sensor tabs without a board.</li>
+      <li>Use Disconnect before flashing another app. If the app prints only at startup, press the board's reset button after connecting.</li>
+    </ol>
+    <p><a href="https://github.com/r44gh4v/psoc-edge-e84-workshop/blob/main/docs/dashboard.md">Read the full dashboard guide</a></p>
+  </details>
 </main>
-
 <script>
 const $ = id => document.getElementById(id);
 let port, writer, reading = false, ledState = [0, 0];
 let reader = null, readDone = null, linkBaud = 115200, switching = false, lastLine = 0, nSamples = 0;
 const waiters = [];   // pending expect() calls: {pred, resolve}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const N = 300;
-const series = { acc: [[], [], []], gyr: [[], [], []], press: [[]], mic: [[], []] };
 let profile = null, profTimer = null, radarLive = false;
 
 function log(s, cls) { const el = $('log'); el.textContent += s + '\n'; if (el.textContent.length > 20000) el.textContent = el.textContent.slice(-15000); el.scrollTop = el.scrollHeight; }
@@ -313,7 +350,7 @@ async function startStreams() {
   await send(streamEnabled ? `stream ${$('rate').value} ${$('group').value}` : 'stream off');
   clearInterval(profTimer);
   profTimer = setInterval(() => {
-    if (!switching && !panelBusy && radarLive) send('radar profile').catch(e => log(e.message));
+    if (streamEnabled && !switching && !panelBusy && (radarLive || startedRadarHere)) send('radar profile').catch(e => log(e.message));
   }, 1000);
 }
 
@@ -389,7 +426,12 @@ class LocalPort {
 
 async function connect() {
   const kit = localKits.find(k => k.serial === $('board').value);
-  if (!kit && !('serial' in navigator)) { log('Start the dashboard from e84, or use Chrome or Edge for Web Serial.'); return; }
+  $('connectionError').hidden = true;
+  if (!kit && !('serial' in navigator)) {
+    $('connectionError').textContent = 'No KitProg3 port available. Check J1 and click Refresh ports.';
+    $('connectionError').hidden = false;
+    return;
+  }
   try {
     port = kit ? new LocalPort(kit) : await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x04B4, usbProductId: 0xF155 }] });
     const mode = $('mode').value;
@@ -412,13 +454,18 @@ async function connect() {
     syncPanelControls();
   } catch (e) {
     log('Connect failed: ' + e.message);
+    $('connectionError').textContent = /denied|already open|in use/i.test(e.message)
+      ? 'This port is busy. Close the other dashboard tab or terminal, then reconnect.'
+      : e.message;
+    $('connectionError').hidden = false;
+    $('fw').textContent = 'Check the selected profile and port.';
     if (port) await disconnect();
   }
 }
 
-async function disconnect() {
+async function disconnect({linkLost = false} = {}) {
   clearInterval(profTimer); profTimer = null;
-  if ($('mode').value === 'shell') {
+  if (!linkLost && $('mode').value === 'shell') {
     try {
       await send('stream off');
       if (startedRadarHere) await expect(d => d.cmd === 'radar off', 1200, () => send('radar off'));
@@ -433,12 +480,14 @@ async function disconnect() {
   radarLive = false; profile = null;
   finishRecording();
   syncPanelControls();
+  requestRender();
 }
 
 // Reads lines until closePort(). Web Serial reports framing / buffer-overrun / break errors (likely at 1-2 Mbaud
 // and around a speed change) by erroring port.readable and then offering a fresh one: re-attach to it instead
 // of stopping. A fatal error leaves port.readable null, which ends the loop.
 async function readLoop() {
+  const opened = port;
   reading = true;
   while (reading && port && port.readable) {
     const dec = new TextDecoderStream();
@@ -462,6 +511,16 @@ async function readLoop() {
       await closed;                        // port.readable is unlocked once the pipe has ended
     }
   }
+  if (reading && port === opened && !switching) {
+    reading = false;
+    // Let readDone resolve before disconnect waits for it.
+    setTimeout(() => {
+      if (port !== opened || switching || reading) return;
+      $('connectionError').textContent = 'The serial link closed. Check J1, refresh ports, and reconnect.';
+      $('connectionError').hidden = false;
+      disconnect({linkLost:true}).catch(error => log(error.message));
+    }, 0);
+  }
 }
 
 function handleLine(line) {
@@ -469,101 +528,31 @@ function handleLine(line) {
   if ($('mode').value !== 'shell') { handleDemoLine(line); return; }
   const j = line.indexOf('{');             // junk (glitch bytes around a speed change) may precede the JSON
   if (j < 0) { log(line); return; }
-  let d; try { d = JSON.parse(line.slice(j)); } catch { log(line); return; }
+  let d; try { d = JSON.parse(line.slice(j)); } catch {
+    telemetry.rejected++;
+    requestRender();
+    log(line);
+    return;
+  }
+  if (!isObject(d)) return;
   lastLine = performance.now();
   for (const w of waiters.slice()) if (w.pred(d)) { waiters.splice(waiters.indexOf(w), 1); w.resolve(d); }
+  if (has(d, 't')) {
+    if (addTelemetry(d)) { nSamples++; capturePacket(d, 'telemetry'); }
+    return;
+  }
   handlePanelPacket(d);
-  if ('t' in d) { nSamples++; update(d); return; }      // stream sample: don't spam the log
-  if (d.bin_m && d.static) { profile = d; return; }
-  if (d.fw) $('fw').textContent = `firmware: ${d.fw} ${d.ver} · sensors: ` + Object.entries(d.sensors).map(([k, v]) => `${k} ${v ? '✓' : '✗'}`).join(' ');
+  if (has(d, 'bin_m') && has(d, 'static')) {
+    if (addRadarProfile(d)) { profile = d; capturePacket(d, 'radar_profile'); }
+    return;
+  }
+  if (d.fw) $('fw').textContent = `${d.fw} ${d.ver ?? ''} · ${d.board ?? 'Connected board'}`;
   log(line);
 }
 
-const fmt = (v, n = 2) => v == null ? '–' : v.toFixed(n);
-function push(arr, v) { arr.push(v); if (arr.length > N) arr.shift(); }
-
-function update(d) {
-  if (d.acc) { d.acc.forEach((v, i) => push(series.acc[i], v)); ['ax', 'ay', 'az'].forEach((k, i) => $(k).textContent = fmt(d.acc[i])); }
-  if (d.gyr) { d.gyr.forEach((v, i) => push(series.gyr[i], v)); ['gx', 'gy', 'gz'].forEach((k, i) => $(k).textContent = fmt(d.gyr[i], 1)); }
-  if (d.temp != null) { $('temp').textContent = fmt(d.temp, 1); $('rh').textContent = fmt(d.rh, 1); }
-  if (d.press_hpa != null) { $('press').textContent = fmt(d.press_hpa, 2); $('alt').textContent = fmt(d.alt_m, 1); push(series.press[0], d.press_hpa); }
-  if (d.mic_db) {
-    d.mic_db.forEach((v, i) => push(series.mic[i], v));
-    $('micdb').textContent = fmt(Math.max(...d.mic_db), 1); $('micpk').textContent = fmt(Math.max(...d.mic_peak_db), 1);
-    $('miczc').textContent = fmt(d.mic_zc_hz, 0);
-    $('mic0').textContent = fmt(d.mic_db[0], 1); $('mic1').textContent = fmt(d.mic_db[1], 1);
-  }
-  if (d.presence != null) {
-    radarLive = d.radar_live === true;
-    if (!radarLive) profile = null;
-    const p = $('rpres');
-    p.textContent = d.radar_live === false ? 'no signal' : (d.presence ? 'YES' : 'no');
-    p.style.color = d.presence ? 'var(--acc)' : 'var(--dim)';
-    $('rrange').textContent = d.presence ? fmt(d.range_m, 2) : '–'; $('rsnr').textContent = fmt(d.snr, 1);
-  }
-  if ('mag' in d) {
-    const m = d.mag;
-    ['mx', 'my', 'mz'].forEach((k, i) => $(k).textContent = m ? fmt(m[i], 1) : '–');
-    $('mabs').textContent = m ? fmt(Math.hypot(m[0], m[1], m[2]), 1) : '–';
-    $('mhead').textContent = fmt(d.heading, 0); $('mtemp').textContent = fmt(d.mag_temp, 1);
-    $('mtilt').textContent = d.heading == null ? '' : (d.tilt_ok ? '(tilt-compensated)' : '(not tilt-compensated)');
-  }
-  if (d.btn != null) { const b = $('btnState'); b.textContent = d.btn ? 'PRESSED' : 'released'; b.classList.toggle('pressed', !!d.btn); }
-  if (d.led) d.led.forEach((state, index) => {
-    ledState[index] = Number(Boolean(state));
-    $('led' + (index + 1)).classList.toggle('on', Boolean(state));
-  });
-}
-
-function draw(id, sets, colors, fixed) {
-  const c = $(id), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
-  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
-  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-  let lo = Infinity, hi = -Infinity;
-  sets.forEach(s => s.forEach(v => { lo = Math.min(lo, v); hi = Math.max(hi, v); }));
-  if (!isFinite(lo)) return;
-  if (fixed) { lo = Math.min(lo, -fixed); hi = Math.max(hi, fixed); }
-  if (hi - lo < 1e-6) { hi += 0.5; lo -= 0.5; }
-  const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
-  g.strokeStyle = '#262d36'; g.lineWidth = 1; g.beginPath();
-  if (lo < 0 && hi > 0) { const y0 = h - (0 - lo) / (hi - lo) * h; g.moveTo(0, y0); g.lineTo(w, y0); } g.stroke();
-  sets.forEach((s, k) => {
-    g.strokeStyle = colors[k]; g.lineWidth = 1.5; g.beginPath();
-    s.forEach((v, i) => { const x = i / (N - 1) * w, y = h - (v - lo) / (hi - lo) * h; i ? g.lineTo(x, y) : g.moveTo(x, y); });
-    g.stroke();
-  });
-  g.fillStyle = '#8b949e'; g.font = '11px system-ui'; g.fillText(hi.toFixed(2), 4, 12); g.fillText(lo.toFixed(2), 4, h - 4);
-}
-
-function drawProfile() {
-  const c = $('cRadar'), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
-  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
-  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-  if (!profile) return;
-  const n = profile.static.length, bw = w / n;
-  const db = v => 20 * Math.log10(Math.max(v, 1));            // log scale, 0..~90 dB
-  const smax = Math.max(...profile.static.map(db), 1), mmax = Math.max(...profile.motion.map(db), 1);
-  for (let k = 1; k < n; k++) {
-    const hs = db(profile.static[k]) / smax * (h - 16), hm = db(profile.motion[k]) / mmax * (h - 16);
-    g.fillStyle = '#30363d'; g.fillRect(k * bw, h - hs, bw - 1, hs);
-    g.fillStyle = 'rgba(63,185,80,.85)'; g.fillRect(k * bw + bw * 0.25, h - hm, bw * 0.5, hm);
-  }
-  g.fillStyle = '#8b949e'; g.font = '11px system-ui';
-  for (let m = 0; m <= n * profile.bin_m; m += 2) g.fillText(m + ' m', m / profile.bin_m * bw + 2, 11);
-}
-
-const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-function frame() {
-  if ($('mode').value !== 'shell') { requestAnimationFrame(frame); return; }
-  const xyz = [css('--x'), css('--y'), css('--z')];
-  draw('cAcc', series.acc, xyz, 10); draw('cGyr', series.gyr, xyz, 50); draw('cPress', series.press, ['#d29922']);
-  draw('cMic', series.mic, [css('--x'), css('--z')]); drawProfile();
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-
 // controls
 $('connect').onclick = async () => {
+  if (previewing || replaying) stopPreview();
   $('connect').disabled = true;
   $('mode').disabled = true;
   try { await (port ? disconnect() : connect()); }
@@ -612,11 +601,6 @@ setInterval(async () => {
     if (got && port) await startStreams();
   }
 }, 1000);
-[1, 2].forEach(n => $('led' + n).onclick = () => {
-  ledState[n - 1] ^= 1;
-  $('led' + n).classList.toggle('on', !!ledState[n - 1]);
-  send(`led ${n} ${ledState[n - 1]}`).catch(e => log(e.message));
-});
 const colors = [['off', 0, 0, 0, '#333'], ['red', 1, 0, 0, '#f33'], ['green', 0, 1, 0, '#3f3'], ['blue', 0, 0, 1, '#38f'],
                 ['yellow', 1, 1, 0, '#ff3'], ['magenta', 1, 0, 1, '#f3f'], ['cyan', 0, 1, 1, '#3ff'], ['white', 1, 1, 1, '#fff']];
 colors.forEach(([name, r, g, b, color]) => {
@@ -626,12 +610,17 @@ colors.forEach(([name, r, g, b, color]) => {
   button.title = name;
   button.setAttribute('aria-label', 'RGB ' + name);
   button.style.background = color;
-  button.onclick = () => send(`rgb ${r} ${g} ${b}`).catch(e => log(e.message));
+  button.id = 'rgb-' + name;
+  button.dataset.rgb = [r,g,b].join(' ');
   $('rgb').appendChild(button);
 });
 const sendCmd = () => { const v = $('cmd').value.trim(); if (v) { log('> ' + v); send(v).catch(e => log(e.message)); $('cmd').value = ''; } };
 $('send').onclick = sendCmd; $('cmd').onkeydown = e => { if (e.key === 'Enter') sendCmd(); };
 </script>
 <script src="dashboard-panels.js"></script>
+<script src="vendor/echarts.min.js"></script>
+<script src="dashboard-data.js"></script>
+<script src="dashboard-visuals.js"></script>
+<script src="dashboard-media.js"></script>
 </body>
 </html>

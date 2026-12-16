@@ -1,10 +1,10 @@
 # Host tools and dashboard
 
-Open PowerShell at the repo root. Run the host setup in [the first lab](../docs/first-hour.md) once. Use `.\tools\e84.cmd` from that folder. In the commands below, set `$kit` to the full serial from `kits`.
+Open PowerShell at the repo root. Run the host setup in [the first lab](../docs/first-hour.md) once. Use `.\.venv\Scripts\python.exe tools/e84.py` from that folder. In the commands below, set `$kit` to the full serial from `kits`.
 
 ## Choose a tool
 
-| Task | Command after `e84.cmd` |
+| Task | Command after `python tools/e84.py` |
 |---|---|
 | Check the host and see which board is connected | `doctor` and `kits` |
 | Find official examples by keyword | `examples radar` |
@@ -21,11 +21,11 @@ Open PowerShell at the repo root. Run the host setup in [the first lab](../docs/
 
 ## Dashboard
 
-Run `.\tools\e84.cmd dashboard`. The server listens only on loopback. Use `--no-browser` to start it without opening a tab. Select your kit and the profile that matches its current firmware. The [dashboard guide](../docs/dashboard.md) covers the profiles, flash commands, controls and separate accessory labs.
+Run `.\.venv\Scripts\python.exe tools/e84.py dashboard`. The server listens only on loopback. Use `--no-browser` to start it without opening a tab. Select your kit and the profile that matches its current firmware. The [dashboard guide](../docs/dashboard.md) covers the profiles, flash commands, controls and separate accessory labs.
 
 ## Lab shell commands
 
-Use `.\tools\e84.cmd cmd "<command>" -k $kit` for a single reply. Use `shell -k $kit` for an interactive prompt.
+Use `.\.venv\Scripts\python.exe tools/e84.py cmd "<command>" -k $kit` for a single reply. Use `shell -k $kit` for an interactive prompt.
 
 | Command | Reply or effect |
 |---|---|
@@ -41,7 +41,7 @@ Use `.\tools\e84.cmd cmd "<command>" -k $kit` for a single reply. Use `shell -k 
 Use the host-side stream command for a capture:
 
 ```powershell
-.\tools\e84.cmd stream 20 imu --csv logs\motion.csv -k $kit
+.\.venv\Scripts\python.exe tools/e84.py stream 20 imu --csv logs\motion.csv -k $kit
 ```
 
 For Python, import `Board` from `tools/e84.py` by running from the `tools/` directory with `..\.venv\Scripts\python.exe`. Use `with Board("FULL_PROBE_SERIAL") as board:` to release the port when done. `board.info()` and `board.read("imu")` provide the same data as the CLI. The optional `tools/compare.py` records multiple simultaneously connected shell kits with one serial or port per kit argument. Polling is sequential.

@@ -13,7 +13,7 @@ Finish [Hello World](first-hour.md) once. Then pick the feature that makes your 
 | Make a display UI | [LVGL graphics demo](https://github.com/Infineon/mtb-example-psoc-edge-gfx-lvgl-demo) | Verify the exact panel, cable and power requirements. Render the stock picture before adding application logic. |
 | Run a vision model | [DEEPCRAFT Deploy Vision](https://github.com/Infineon/mtb-example-psoc-edge-ml-deepcraft-deploy-vision) | Identify the USB camera and capture frames first. Confirm a visible or logged inference before tuning the model. |
 
-To find the exact example ID installed today, run `.\tools\e84.cmd examples radar` with your keyword. Use `new`, `build` and `flash` as in the first lab. Read the vendor README before you connect accessories or set console options for a different app. Keep the hello-world app intact so you can use it as a baseline.
+To find the exact example ID installed today, run `.\.venv\Scripts\python.exe tools/e84.py examples radar` with your keyword. Use `new`, `build` and `flash` as in the first lab. Read the vendor README before you connect accessories or set console options for a different app. Keep the hello-world app intact so you can use it as a baseline.
 
 ## Small projects you can build from the labs
 
