@@ -26,7 +26,7 @@ function syncPanelControls() {
   document.querySelectorAll("[data-profile]").forEach(el => { el.hidden = el.dataset.profile !== mode; });
   if (mode === "shell" && integratedBle) $("bleWorkbench").hidden = false;
   $("bleStart").hidden = mode !== "shell" || !integratedBle;
-  const unavailable = !port || panelBusy || switching || $("connect").disabled;
+  const unavailable = awaitingFirmware || !port || panelBusy || switching || $("connect").disabled;
   document.querySelectorAll("[data-shell-action]").forEach(el => { el.disabled = unavailable; });
   $("send").disabled = $("cmd").disabled = unavailable || (mode !== "shell" && mode !== "console");
   $("streamToggle").textContent = streamEnabled ? "Pause" : "Resume";
@@ -34,7 +34,10 @@ function syncPanelControls() {
   if (port) $("connectionLabel").textContent = $("connect").textContent === "Disconnect"
     ? (mode === "shell" && !streamEnabled ? "Paused" : "Connected")
     : "Connecting";
-  else if (!document.body.dataset.source) $("connectionLabel").textContent = "Disconnected";
+  $("connectionLabel").parentElement.dataset.state = awaitingFirmware || (port && $("connect").disabled)
+    ? "busy" : port ? "live" : "idle";
+  if (awaitingFirmware) $("connectionLabel").textContent = "Detecting firmware";
+  else if (!port && !document.body.dataset.source) $("connectionLabel").textContent = "Disconnected";
 }
 
 function resetPanelSession() {
@@ -76,7 +79,7 @@ async function requestPanel(command, predicate) {
 const ack = command => requestPanel(command, d => d.cmd === command || d.cmd === command.split(" ").slice(0, 2).join(" "));
 function panelAction(id, action) {
   $(id).onclick = async () => {
-    if (!port || $("mode").value !== "shell" || panelBusy || switching) return;
+    if (!port || awaitingFirmware || $("mode").value !== "shell" || panelBusy || switching) return;
     panelBusy = true;
     $("panelError").hidden = true;
     syncPanelControls();
@@ -128,8 +131,8 @@ function handlePanelPacket(d) {
       " · radar " + (d.radar_enabled ? "enabled" : "off") + " · " + d.mic_channels + " mic channels";
   }
   if (d.radar) {
-    $("radarDetails").textContent = (d.live ? "Live" : "Waiting for frames") +
-      " · " + d.frames + " frames · " + d.spi_overflows + " SPI overflows · " + d.stalls + " stalls";
+    $("radarDetails").textContent = "Diagnostics at frame " + d.frames + " · " + d.spi_overflows +
+      " SPI overflows · " + d.stalls + " stalls";
     if (Number.isFinite(d.thr)) $("radarThreshold").value = d.thr;
     if (Number.isFinite(d.hold_ms)) $("radarHold").value = d.hold_ms;
   }

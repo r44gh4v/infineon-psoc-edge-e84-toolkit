@@ -348,6 +348,11 @@ function motionGauges(d) {
   const gravity = a?.every(Number.isFinite) ? Math.hypot(...a) : 0;
   const roll = gravity > .1 ? Math.atan2(a[1], a[2]) * 180 / Math.PI : null;
   const pitch = gravity > .1 ? Math.atan2(-a[0], Math.hypot(a[1], a[2])) * 180 / Math.PI : null;
+  const board = document.querySelector(".tilt-board");
+  board.hidden = roll === null;
+  board.style.transform = `rotateX(${pitch ?? 0}deg) rotateY(${roll ?? 0}deg)`;
+  $("tiltReading").textContent = roll === null ? "Waiting for accelerometer data" :
+    `Roll ${number(roll,0)}° · Pitch ${number(pitch,0)}° · Gravity estimate`;
   setPlot($("motionVisual"), {series:[gauge("Roll", roll,-180,180,"28%",signal),gauge("Pitch",pitch,-90,90,"72%",green)]});
 }
 function bars(node, entries, options = {}) {
@@ -378,6 +383,7 @@ function updateIndicators() {
   changed.forEach(args => set(...args));
   const detected = d.radar_live ? (d.presence ? "Detected" : "Clear") : (startedRadarHere ? "Waiting" : port ? "Off" : "—");
   $("ovRadar").textContent = $("rpres").textContent = detected;
+  $("radarFrameState").textContent = d.radar_live ? "Receiving frames · " + d.frames : "";
   $("mtilt").textContent = d.heading == null ? "" : d.tilt_ok ? "Tilt compensation active" : "Tilt compensation unavailable";
   $("btnState").textContent = d.btn == null ? "—" : d.btn ? "Pressed" : "Released";
   $("lamp1").style.background = d.led?.[0] ? green : "";
@@ -388,7 +394,7 @@ function updateIndicators() {
     ledState[i] = state;
     $("led" + (i + 1)).classList.toggle("on", Boolean(state));
   });
-  const source = previewing ? "Simulated" : replaying ? "Saved capture" : port ? (streamEnabled ? "Live serial" : "Paused") : "Disconnected";
+  const source = previewing ? "Simulated" : replaying ? "Saved capture" : port ? (awaitingFirmware ? "Detecting firmware" : streamEnabled ? "Live serial" : "Paused") : "Disconnected";
   $("streamHealth").textContent = source + " · " + telemetry.samples.length + " buffered samples"
     + (telemetry.rejected ? " · " + telemetry.rejected + " invalid records" : "");
   for (const {key,name,node} of coverageNodes) {

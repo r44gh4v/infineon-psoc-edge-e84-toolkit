@@ -17,7 +17,7 @@
     <label>Firmware <select id="firmwareImage" aria-describedby="firmwareHint"></select></label>
     <button type="button" id="firmwareOpen">Flash</button>
     <button class="primary serial-control" id="connect">Connect</button>
-    <span class="connection-state"><span class="dot" id="dot"></span><span id="connectionLabel" role="status">Disconnected</span></span>
+    <span class="connection-state"><span id="connectionLabel" role="status">Disconnected</span></span>
     <button id="preview" data-profile="shell">Demo data</button>
     <button id="setupLink">Setup</button>
   </div>
@@ -44,7 +44,7 @@
   <h2>Kit camera and Face ID</h2>
   <p>Connect the camera to J2 and keep J1 connected to the computer. Leave this dashboard disconnected so the camera viewer can open the kit’s serial port.</p>
   <div class="btns"><button type="button" id="kitCameraToggle">Open camera viewer</button></div>
-  <p>In Chrome or Edge, click <strong>Connect Device</strong>, choose the kit’s COM port, then click <strong>Start Streaming</strong>.</p>
+  <p>In Chrome or Edge, click <strong>Connect Device</strong>, choose the kit’s COM port, then click <strong>Start Stream</strong>.</p>
   <iframe id="kitCameraViewer" title="Infineon camera and Face ID controls" allow="serial" hidden></iframe>
  </section>
    <section class="card wide acquisition" data-profile="shell" aria-label="Acquisition settings">
@@ -93,7 +93,11 @@
  <section id="view-motion" class="workbench-view" data-view-panel="motion" role="tabpanel" aria-labelledby="tab-motion" hidden>
   <div class="split detail">
    <article class="card" id="motion"><header class="card-header"><div><h3>Board tilt</h3><p>BMI270 · estimated from gravity</p></div></header>
-    <div id="motionVisual" class="chart-stage instrument-chart" role="img" aria-label="Roll and pitch gauges"></div>
+    <div class="motion-instruments"><div id="motionVisual" class="chart-stage instrument-chart" role="img" aria-label="Roll and pitch gauges"></div>
+    <div id="tiltInstrument" class="tilt-instrument">
+      <div class="tilt-stage" aria-hidden="true"><div class="tilt-board"><span>USB</span><i></i><b>E84</b></div></div>
+      <p id="tiltReading">Waiting for accelerometer data</p>
+    </div></div>
     <p class="hint">Hold the board steady for tilt. Acceleration from movement changes the estimate. Gyroscope values are rates.</p>
     <div class="axis-readout">
       <div>Acceleration (m/s²) <span>X <b id="ax">—</b></span><span>Y <b id="ay">—</b></span><span>Z <b id="az">—</b></span></div>
@@ -125,6 +129,7 @@
       <button id="radarApply" data-shell-action>Apply</button>
     </div>
     <p class="hint" id="radarDetails" role="status">Radar starts off after boot.</p>
+    <p class="hint" id="radarFrameState"></p>
 
     <p class="hint">The sensor profile reports distance. Direction and position across the room are unavailable.</p>
   </article>
@@ -313,6 +318,7 @@ async function send(line) { if (!writer) return; await writer.write(new TextEnco
 
 let firmwareImages = [];
 let firmwareBusy = false;
+let awaitingFirmware = false;
 function closeKitCamera() {
   const viewer = $('kitCameraViewer');
   viewer.removeAttribute('src');
@@ -610,17 +616,21 @@ async function connect() {
       const replied = await ping(1000);
       if ($('mode').value !== 'shell') {
         $('connect').textContent = 'Disconnect';
-        $('dot').classList.add('on');
         return;
       }
-      if (!replied) throw Error('No e84-shell reply. Verify the firmware or choose the matching firmware view.');
+      if (!replied) {
+        awaitingFirmware = true;
+        $('fw').textContent = 'Listening for firmware. Press SW2 to replay startup output. To select a different image, disconnect first.';
+        $('connect').textContent = 'Disconnect';
+        return;
+      }
       await send('echo 0'); await send('stream off'); await send('info');
       if (Number($('baud').value) !== 115200) { await setLink(Number($('baud').value)); await send('echo 0'); }
       await startStreams();
     } else {
       $('fw').textContent = `UART connected at ${linkBaud}`;
     }
-    $('dot').classList.add('on'); $('connect').textContent = 'Disconnect';
+    $('connect').textContent = 'Disconnect';
     $('board').disabled = true;
     syncPanelControls();
   } catch (e) {
@@ -646,7 +656,8 @@ async function disconnect({linkLost = false} = {}) {
   switching = true;                        // keeps the watchdog away while closing
   await closePort();
   switching = false;
-  port = null; $('dot').classList.remove('on'); $('connect').textContent = 'Connect';
+  awaitingFirmware = false;
+  port = null; $('connect').textContent = 'Connect';
   $('board').disabled = false;
   $('fw').textContent = linkLost ? 'Link lost' : '';
   $('lps').textContent = '';
@@ -707,6 +718,8 @@ function handleLine(line) {
         $('firmwareImage').value = id;
         chooseImage();
       }
+      awaitingFirmware = false;
+      syncPanelControls();
       if (imageMemory() !== id) imageMemory(id);
       $('fw').textContent = 'Detected via serial';
     }
@@ -770,7 +783,7 @@ $('baud').onchange = async () => {
 // The order matters: on e84-shell 0.5.1+ a 115200 ping knocks a board that is fine at the fast speed back to
 // 115200 (link watchdog). If neither answers, stay at the fast speed so the watchdog tries again. 'radar profile' is sent every second, so a live link always answers.
 setInterval(async () => {
-  $('lps').textContent = port && $('mode').value === 'shell' ? `${nSamples} samples/s @ ${linkBaud}` : '';
+  $('lps').textContent = port && !awaitingFirmware && $('mode').value === 'shell' ? `${nSamples} samples/s @ ${linkBaud}` : '';
   nSamples = 0;
   if (port && $('mode').value === 'shell' && streamEnabled && !switching && !panelBusy && linkBaud !== 115200 && performance.now() - lastLine > 3000) {
     switching = true;

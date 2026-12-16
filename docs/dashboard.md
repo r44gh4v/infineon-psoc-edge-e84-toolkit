@@ -8,7 +8,7 @@ The dashboard runs on your computer and talks to the kit through KitProg3 (J1). 
 
 **Changing firmware?** Disconnect first. Choose **Firmware**, read its description, then click **Flash**. Check the image name and probe serial before clicking **Flash selected board**. Selecting a view alone never programs the kit. Computer media and raw UART are under **Other viewers** and have no Flash action.
 
-The browser remembers the last verified image per probe on this localhost address. This is a hint, not a flash readback. Workbench reports its version on Connect. The dashboard can also recognize the DEEPCRAFT radar banner and ML profiler timing lines while listening in a compatible serial view. After external programming, select the matching image yourself, especially for the binary camera protocol. Silent devices cannot identify themselves.
+The browser remembers the last verified image per probe on this localhost address. This is a hint, not a flash readback. Workbench reports its version on Connect. The dashboard can also recognize the DEEPCRAFT radar banner and ML profiler timing lines while listening in a compatible serial view. If Workbench does not answer Connect, leave the connection open and press SW2 to replay the startup banner. The dashboard switches when it recognizes an image. After external programming, select the matching image yourself, especially for the binary camera protocol. Silent devices cannot identify themselves.
 
 The launcher checks the selected probe's local factory backup before it invokes ModusToolbox Programming Tools. After programming and verification, the page selects the matching profile. Close the firmware window and click **Connect**. Select **Workbench sensors** in the firmware picker to return to the sensor image.
 
@@ -97,7 +97,7 @@ The local Workbench image `firmware/e84-workbench-0.6.2-dev.hex` combines Wi-Fi,
 | Try this | What the dashboard shows or changes |
 |---|---|
 | **Overview** | Six current readings, recent acceleration, the latest radar motion profile, and stream health. **Check sensor readings** requests a fresh sample and reports which sensor groups replied. Enable radar in its tab before checking radar. The check verifies data availability, not calibration or accuracy. |
-| **Motion** | BMI270 roll and pitch gauges accompany all three acceleration and angular-rate traces. Hold the kit steady for gravity-based tilt. The gyroscope reports °/s. |
+| **Motion** | A three-dimensional tilt schematic and BMI270 roll and pitch gauges accompany all three acceleration and angular-rate traces. Hold the kit steady for gravity-based tilt. The gyroscope reports °/s. |
 | **Temperature & RH** | SHT40 air temperature, relative humidity and the age of the cached reading, each with a current value and its own plot. |
 | **Pressure** | DPS368 pressure and sensor temperature, plus the estimated altitude. Altitude uses standard sea-level pressure and can differ from your actual elevation. |
 | **Compass** | BMM350 magnetic heading, field strength and axis traces, sensor temperature, and calibration flags. Calibration is held in RAM. Check the heading against a physical reference after rotating the board through all axes. |
